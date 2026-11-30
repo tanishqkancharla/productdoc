@@ -108,7 +108,11 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
     void fetch(`/__diffmap/file?${params.toString()}`)
       .then((response) => {
         if (!response.ok) {
-          trackViewerEvent({ event: "viewer_error", kind: "excerpt" });
+          trackViewerEvent({
+            event: "viewer_error",
+            kind: "excerpt",
+            reason: "other",
+          });
           return undefined;
         }
         return response.json();
@@ -119,7 +123,11 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
         setExcerpt(value as FileExcerptPayload);
       })
       .catch((cause) => {
-        trackViewerEvent({ event: "viewer_error", kind: "excerpt" });
+        trackViewerEvent({
+          event: "viewer_error",
+          kind: "excerpt",
+          reason: "other",
+        });
         console.warn("diffmap file excerpt failed", cause);
       });
   }, [input.path, input.start, input.end, mode, pin, hostFiles]);

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isMarkdownFile, isPageFileName, makeSpec } from "./spec.js";
-import { DiffmapSpecError, DiffmapFileError } from "./errors.js";
+import { DiffmapSpecError, DiffmapFileError, failureReason } from "./errors.js";
 import { parseViewerDocument } from "./parseViewer.js";
 
 /** Reads a spec: a directory with a README.md cover and numbered pages. */
@@ -24,6 +24,7 @@ export async function readSpec(target: string) {
             ? `Move this file to ${path.join(dir, file.replace(/\.mdx?$/i, ""), "README.md")} and give each phase its own numbered page`
             : "Pass the directory that holds its README.md and numbered pages"
       }`,
+      failureReason: "spec_is_file",
     });
   }
   const names = await fs
@@ -55,7 +56,12 @@ export function parseSpec(read: ReadSpec) {
       // Most parse errors, such as Mermaid's, already name the page.
       return document.message.includes(page.path)
         ? document
-        : new DiffmapSpecError({ path: page.path, reason: document.message });
+        : new DiffmapSpecError({
+            path: page.path,
+            reason: document.message,
+            // Keeps the page error's reason, such as reference_syntax, for telemetry.
+            failureReason: failureReason(document),
+          });
     }
     pages.push({ ...page, document });
   }

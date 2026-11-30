@@ -36,6 +36,7 @@ export async function readChanges(
   if (!isRev(rev))
     return new DiffmapGitError({
       reason: `"${rev}" is not a commit SHA, a SHA range, or one of working, staged, unstaged, all.`,
+      failureReason: "bad_rev",
     });
   const window = await resolveRev(root, rev);
   if (window instanceof Error) return window;
@@ -264,6 +265,7 @@ async function resolveCommit(root: string, sha: string) {
   if (resolved instanceof Error)
     return new DiffmapGitError({
       reason: `Commit ${sha} is not in this repository.`,
+      failureReason: "commit_missing",
     });
   return resolved.trim();
 }
@@ -289,6 +291,10 @@ async function git(root: string, args: string[]) {
   } catch (cause) {
     return new DiffmapGitError({
       reason: `git ${args[0]} failed in ${root}`,
+      failureReason:
+        (cause as NodeJS.ErrnoException).code === "ENOENT"
+          ? "git_missing"
+          : "git_failed",
       cause,
     });
   }
@@ -470,25 +476,38 @@ export async function readSnapshotReference(
 ): Promise<SourceDefinition | DiffmapGitError> {
   const { rev, path: file } = reference;
   if (!isCommitRev(rev))
-    return new DiffmapGitError({ reason: `Invalid snapshot rev: ${rev}.` });
+    return new DiffmapGitError({
+      reason: `Invalid snapshot rev: ${rev}.`,
+      failureReason: "bad_rev",
+    });
   if (
     !file ||
     !path.resolve(root, file).startsWith(path.resolve(root) + path.sep)
   )
-    return new DiffmapGitError({ reason: "Path escapes the workspace." });
+    return new DiffmapGitError({
+      reason: "Path escapes the workspace.",
+      failureReason: "path_escapes",
+    });
   const commit = await resolveCommit(root, rev.split("..").at(-1)!);
   if (commit instanceof Error) return commit;
   const contents = await git(root, ["cat-file", "blob", `${commit}:./${file}`]);
   if (contents instanceof Error)
-    return new DiffmapGitError({ reason: `${file} does not exist at ${rev}.` });
+    return new DiffmapGitError({
+      reason: `${file} does not exist at ${rev}.`,
+      failureReason: "file_missing_at_rev",
+    });
   if (contents.includes("\0"))
-    return new DiffmapGitError({ reason: `${file} is binary at ${rev}.` });
+    return new DiffmapGitError({
+      reason: `${file} is binary at ${rev}.`,
+      failureReason: "binary_at_rev",
+    });
   const lines = countLines(contents);
   const start = reference.start ?? 1;
   const end = reference.end ?? Math.max(1, lines);
   if (reference.end !== undefined && end > lines)
     return new DiffmapGitError({
       reason: `[[${rev}:${file}]]: line ${String(end)} is past the end of ${file} (${String(lines)} lines) after ${rev}.`,
+      failureReason: "line_past_end",
     });
   if (
     !Number.isSafeInteger(start) ||
@@ -496,7 +515,10 @@ export async function readSnapshotReference(
     start < 1 ||
     end < start
   )
-    return new DiffmapGitError({ reason: `Invalid line range for ${file}.` });
+    return new DiffmapGitError({
+      reason: `Invalid line range for ${file}.`,
+      failureReason: "line_range",
+    });
   return { path: file, contents, start, end };
 }
 
@@ -528,6 +550,7 @@ export async function readDocumentChanges(
     if (missing !== undefined)
       return new DiffmapGitError({
         reason: `changes ${card.rev} lists ${missing}, but it is not changed in ${card.rev}.`,
+        failureReason: "changes_file_unchanged",
       });
   }
   for (const reference of document.references) {
@@ -553,6 +576,7 @@ export async function readDocumentChanges(
     if (reference.end > lines)
       return new DiffmapGitError({
         reason: `${label}: line ${String(reference.end)} is past the end of ${reference.path} (${String(lines)} lines) after ${reference.rev}.`,
+        failureReason: "line_past_end",
       });
   }
   return loaded;

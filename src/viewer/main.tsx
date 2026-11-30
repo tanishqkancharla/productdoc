@@ -12,6 +12,7 @@ import {
   PlugOff,
 } from "maui";
 import { style, useStyles } from "purse-styles";
+import type { FailureReason } from "../errors.js";
 import type { Spec, SpecPage } from "../spec.js";
 import type { ViewerDocument } from "../parseViewer.js";
 import { ViewerApp } from "./ViewerApp.tsx";
@@ -35,10 +36,12 @@ type PageLoad = {
   viewerDocument?: ViewerDocument;
   /** The page's file did not parse. */
   parseError?: string;
+  parseReason?: FailureReason;
   /** The URL names no page of the spec. */
   missingPage?: string;
   /** The spec itself could not be read. */
   specError?: string;
+  specReason?: FailureReason;
 };
 
 type SpecLoad = Spec | { error: string };
@@ -92,7 +95,14 @@ trackViewerEvent({ event: "viewer_opened" });
 /** A page that stopped parsing after an edit shows the error instead. */
 function trackPageError(load: PageLoad) {
   if (load.viewerDocument === undefined)
-    trackViewerEvent({ event: "viewer_error", kind: "document" });
+    trackViewerEvent({
+      event: "viewer_error",
+      kind: "document",
+      reason:
+        load.parseReason ??
+        load.specReason ??
+        (load.missingPage === undefined ? "other" : "no_page"),
+    });
 }
 
 // `serve` names each page file that changes, or sends `pages` when the list of pages changed.

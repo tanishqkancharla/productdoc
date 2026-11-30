@@ -14,6 +14,7 @@ Events never include file paths, spec contents, comment text, copied text, error
 | `version`     | The productdoc version                                                                                                                                                                                                    |
 | `os`, `arch`  | Your OS and CPU architecture                                                                                                                                                                                              |
 | `node`        | The Node version                                                                                                                                                                                                          |
+| `run_id`      | A random ID made fresh each time productdoc runs, so a command, its result, and the viewer events it forwards can be matched up                                                                                           |
 | `invoked_by`  | The coding agent that ran the command: `amp`, `claude-code`, `codex`, `cursor`, `gemini-cli`, `opencode`, `other-agent`, `terminal`, or `unknown`. Read from variables such as `CLAUDECODE`; their values are never sent. |
 
 Productdoc uses the existing PostHog project, event names, anonymous installation ID, and opt-outs. The `diffmap` config directory and `DIFFMAP_TELEMETRY` setting are deliberately retained so existing identity and privacy choices survive migration. This runtime always identifies as `product-docs`, including forwarded viewer events; no environment marker is needed. Existing published Diffmap releases are unchanged, and historical events without the product property remain legacy/unattributed rather than being retroactively relabeled.
@@ -22,28 +23,43 @@ This identifies runtime usage, not proof of skill installation, automatic activa
 
 ## CLI events
 
-| Event          | When                          | Properties                                                                                                                                                                                                               |
-| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command_run`  | Any command runs              | `command`: `serve`, `validate`, `share`, `guide`, `list`, or `update`                                                                                                                                                    |
-| `serve_result` | `serve` has started or failed | `ok`; on failure, `error`: the error's type, such as `DiffmapFileError`; on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use |
+| Event          | When                          | Properties                                                                                                                                                                                                                                                                     |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command_run`  | Any command runs              | `command`: `serve`, `validate`, `share`, `guide`, `list`, or `update`                                                                                                                                                                                                          |
+| `serve_result` | `serve` has started or failed | `ok`; on failure, `error`: the error's type, such as `DiffmapFileError`, and `reason`: a code for what went wrong (see below); on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use |
 
 ## Viewer events
 
 While `serve` runs, the local viewer reports these to its own `serve` process, which sends them with the CLI's ID and opt-outs. The page itself contacts no other site, and `serve` drops any event or value not listed here.
 
-| Event              | When                                                                          | Properties                                                                                                   |
-| ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `viewer_opened`    | The page first loads (reloads after edits are not counted)                    | `seconds_after_serve`                                                                                        |
-| `viewer_engaged`   | Once per page load: visible for 30 s in total, or scrolled past half the spec | `trigger`: `time` or `scroll`                                                                                |
-| `comment_added`    | A comment is saved                                                            | `target`: `text` (prose) or `lines` (code)                                                                   |
-| `comments_copied`  | Copy comments is pressed                                                      |                                                                                                              |
-| `code_copied`      | A code block's Copy is pressed                                                |                                                                                                              |
-| `diff_opened`      | The Diff panel opens                                                          |                                                                                                              |
-| `reference_opened` | A code reference or annotation in the spec is clicked                         |                                                                                                              |
-| `file_reviewed`    | A file is marked reviewed in the Diff panel                                   |                                                                                                              |
-| `range_changed`    | The Diff panel switches to other commits                                      |                                                                                                              |
-| `diagram_used`     | A service diagram is played, or a Mermaid diagram opens full screen           | `action`: `play` or `fullscreen`                                                                             |
-| `viewer_error`     | Something fails to load                                                       | `kind`: `document` (the spec stopped parsing), `source` (a reference was not found), `excerpt`, or `changes` |
-| `server_closed`    | Close server is pressed                                                       |                                                                                                              |
+| Event              | When                                                                          | Properties                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `viewer_opened`    | The page first loads (reloads after edits are not counted)                    | `seconds_after_serve`                                                                                                                      |
+| `viewer_engaged`   | Once per page load: visible for 30 s in total, or scrolled past half the spec | `trigger`: `time` or `scroll`                                                                                                              |
+| `comment_added`    | A comment is saved                                                            | `target`: `text` (prose) or `lines` (code)                                                                                                 |
+| `comments_copied`  | Copy comments is pressed                                                      |                                                                                                                                            |
+| `code_copied`      | A code block's Copy is pressed                                                |                                                                                                                                            |
+| `diff_opened`      | The Diff panel opens                                                          |                                                                                                                                            |
+| `reference_opened` | A code reference or annotation in the spec is clicked                         |                                                                                                                                            |
+| `file_reviewed`    | A file is marked reviewed in the Diff panel                                   |                                                                                                                                            |
+| `range_changed`    | The Diff panel switches to other commits                                      |                                                                                                                                            |
+| `diagram_used`     | A service diagram is played, or a Mermaid diagram opens full screen           | `action`: `play` or `fullscreen`                                                                                                           |
+| `viewer_error`     | Something fails to load                                                       | `kind`: `document` (the spec stopped parsing), `source` (a reference was not found), `excerpt`, or `changes`; `reason`: a code (see below) |
+| `server_closed`    | Close server is pressed                                                       |                                                                                                                                            |
+
+## Failure reasons
+
+`reason` is always one of these codes, listed in `failureReasons` in [`src/errors.ts`](src/errors.ts). The error's message, which can hold paths or spec text, is never sent.
+
+| Codes                                                                                                                                                                   | What went wrong                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `not_found`, `no_access`, `read_failed`                                                                                                                                 | The spec couldn't be read                                                   |
+| `spec_is_file`, `no_readme`, `page_unnumbered`, `page_url_clash`                                                                                                        | The spec folder's layout is wrong                                           |
+| `markdown`, `gallery`, `services`, `mermaid`                                                                                                                            | That block didn't parse                                                     |
+| `removed_fence`, `code_notes`, `preview_story`, `flow`, `changes_rev`, `changes_duplicate`, `mermaid_reference`, `reference_syntax`, `symbol_with_commit`, `line_range` | A fence, note, or reference in the spec is invalid                          |
+| `bad_rev`, `commit_missing`, `git_missing`, `git_failed`, `file_missing_at_rev`, `binary_at_rev`, `line_past_end`, `changes_file_unchanged`, `path_escapes`             | A commit or file the spec names doesn't match the repository, or git failed |
+| `viewer_not_built`, `port_in_use`, `listen_failed`, `registry`, `no_page`                                                                                               | The server couldn't start, or the page doesn't exist                        |
+| `unreachable`                                                                                                                                                           | The viewer couldn't reach `serve`                                           |
+| `other`                                                                                                                                                                 | Anything else; `source` and `excerpt` errors always send this for now       |
 
 The CLI events are sent from [`src/telemetry.ts`](src/telemetry.ts) and [`src/cli.ts`](src/cli.ts); the viewer events are listed in `viewerEventSchema` in [`src/serve.ts`](src/serve.ts).

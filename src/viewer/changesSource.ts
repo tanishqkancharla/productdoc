@@ -25,21 +25,26 @@ export const loadLocalChanges: ChangesLoader = (rev) => {
       // SAFETY: the local diffmap server owns this response shape.
       const result = value as ChangesResponse;
       if (result.changes !== undefined) return result.changes;
+      trackViewerEvent({
+        event: "viewer_error",
+        kind: "changes",
+        reason: result.reason ?? "other",
+      });
       return new DiffmapDefinitionError({
         reason: result.error ?? "Could not load changes.",
       });
     })
-    .catch(
-      (cause) =>
-        new DiffmapDefinitionError({
-          reason: "Could not reach the source service.",
-          cause,
-        }),
-    );
-  void request.then((changes) => {
-    if (changes instanceof Error)
-      trackViewerEvent({ event: "viewer_error", kind: "changes" });
-  });
+    .catch((cause) => {
+      trackViewerEvent({
+        event: "viewer_error",
+        kind: "changes",
+        reason: "unreachable",
+      });
+      return new DiffmapDefinitionError({
+        reason: "Could not reach the source service.",
+        cause,
+      });
+    });
   if (isCommitRev(rev)) localCache.set(rev, request);
   return request;
 };

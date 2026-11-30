@@ -32,6 +32,7 @@ export function linkDiagram(svg: string, links: DiagramAnnotation[]) {
     if (elements.length === 0)
       return new DiffmapAnnotationError({
         reason: `Mermaid ${link.target}:${link.id} does not exist in this diagram.`,
+        failureReason: "mermaid_reference",
       });
     for (const element of elements) {
       const wrapper = document.createElementNS(

@@ -1,3 +1,5 @@
+import type { FailureReason } from "./errors.js";
+
 /**
  * A set of changes the diff panel can show: one commit (`a1b2c3d`), a commit
  * range (`a1b2c3d..e4f5a6b`), uncommitted changes (`working`, `staged`,
@@ -193,4 +195,8 @@ export const GIST_CHANGES_FILE = "diffmap-changes.json";
  */
 export const GIST_FILES_FILE = "diffmap-files.json";
 
-export type ChangesResponse = { changes?: Changes; error?: string };
+export type ChangesResponse = {
+  changes?: Changes;
+  error?: string;
+  reason?: FailureReason;
+};

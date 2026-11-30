@@ -154,6 +154,9 @@ test(
             text: "private-comment",
           },
           { event: "viewer_engaged", trigger: "scroll" },
+          { event: "viewer_error", kind: "document", reason: "line_past_end" },
+          // A reason off the list is dropped, so free text never reaches PostHog.
+          { event: "viewer_error", kind: "changes", reason: "/private/path" },
         ]) {
           const response = await fetch(`${url}/__diffmap/telemetry`, {
             method: "POST",
@@ -174,12 +177,22 @@ test(
             ["viewer_opened", "viewer"],
             ["comment_added", "viewer"],
             ["viewer_engaged", "viewer"],
+            ["viewer_error", "viewer"],
           ],
         );
+        const runId = events[0]?.properties.run_id;
+        assert.match(String(runId), /^[0-9a-f-]{36}$/);
+        assert.notEqual(runId, ordinary.properties.run_id);
         for (const event of events) {
           assert.equal(event.properties.product, "product-docs");
           assert.equal(event.distinct_id, ordinary.distinct_id);
+          assert.equal(event.properties.run_id, runId);
         }
+        assert.equal(
+          events.find((event) => event.event === "viewer_error")?.properties
+            .reason,
+          "line_past_end",
+        );
         assert.equal(
           events.find((event) => event.event === "comment_added")?.properties
             .target,
@@ -196,6 +209,7 @@ test(
           "Private document title",
           "private-comment",
           "repository-secret",
+          "/private/path",
         ])
           assert.ok(!serialized.includes(secret), serialized);
       } finally {
@@ -203,6 +217,37 @@ test(
           server.kill("SIGTERM");
         await exited;
       }
+
+      // A page error keeps its own reason even though the spec wraps it.
+      await fs.writeFile(
+        path.join(dir, "README.md"),
+        "# Private document title\n\nSee [[private/file.ts#L5-L2]].\n",
+      );
+      const failed = await execFileAsync(
+        process.execPath,
+        ["--import", preload, binPath, "serve", dir],
+        { env, timeout: 10_000 },
+      ).catch((cause: { stderr: string }) => cause);
+      const failedEvents = eventsFrom(failed.stderr);
+      assert.deepEqual(
+        failedEvents.map((event) => event.event),
+        ["command_run", "serve_result"],
+      );
+      assert.equal(
+        failedEvents[0]?.properties.run_id,
+        failedEvents[1]?.properties.run_id,
+      );
+      assert.deepEqual(
+        {
+          ok: failedEvents[1]?.properties.ok,
+          error: failedEvents[1]?.properties.error,
+          reason: failedEvents[1]?.properties.reason,
+        },
+        { ok: false, error: "DiffmapSpecError", reason: "line_range" },
+      );
+      const failedSerialized = JSON.stringify(failedEvents);
+      for (const secret of [dir, "private/file.ts", "Private document title"])
+        assert.ok(!failedSerialized.includes(secret), failedSerialized);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

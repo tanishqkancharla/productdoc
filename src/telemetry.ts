@@ -14,6 +14,9 @@ const posthogUrl = "https://us.i.posthog.com/i/v0/e/";
 // Attribution belongs to this process, including viewer events forwarded later.
 const product = "product-docs";
 
+// One random ID per run, so reports can tell which command, result, and viewer events belong together.
+const runId = randomUUID();
+
 const pending = new Set<Promise<unknown>>();
 let distinctId: string | Error | undefined;
 
@@ -63,6 +66,7 @@ export function track(
       distinct_id: distinctId,
       properties: {
         ...properties,
+        run_id: runId,
         product,
         surface,
         version: packageVersion,

@@ -115,6 +115,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     if (fence.kind === "code" && fence.lang.startsWith("source-diff")) {
       return new DiffmapAnnotationError({
         reason: `"${fence.lang}" fences were removed. Commit the change, then use a changes fence with the commit SHA and link lines with [[<sha>:path#L12-L30]]`,
+        failureReason: "removed_fence",
       });
     }
     if (fence.kind === "code" || fence.kind === "callstack") {
@@ -128,7 +129,10 @@ export function parseViewerDocument(source: string, path = "spec") {
         notes: fence.notes,
       });
       if (problem !== undefined)
-        return new DiffmapAnnotationError({ reason: problem });
+        return new DiffmapAnnotationError({
+          reason: problem,
+          failureReason: "code_notes",
+        });
       continue;
     }
     if (fence.kind === "preview") {
@@ -141,18 +145,23 @@ export function parseViewerDocument(source: string, path = "spec") {
             invalid === undefined
               ? "a preview fence lists at least one Storybook story ID, one per line"
               : `preview "${invalid}" is not a Storybook story ID, which looks like design-button--primary`,
+          failureReason: "preview_story",
         });
       continue;
     }
     if (fence.kind === "flow") {
       if (fence.problem !== undefined)
-        return new DiffmapAnnotationError({ reason: fence.problem });
+        return new DiffmapAnnotationError({
+          reason: fence.problem,
+          failureReason: "flow",
+        });
       continue;
     }
     if (fence.kind !== "changes") continue;
     if (!isRev(fence.rev)) {
       return new DiffmapAnnotationError({
         reason: `Invalid changes "${fence.rev}". Use a commit SHA, a SHA range (a1b2c3d..e4f5a6b), or leave it empty for uncommitted changes`,
+        failureReason: "changes_rev",
       });
     }
     const listed = [...fence.review, ...fence.ignore];
@@ -162,6 +171,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     if (duplicate !== undefined) {
       return new DiffmapAnnotationError({
         reason: `changes "${fence.rev}" lists ${duplicate} twice. List each file once, to review or after ignore:`,
+        failureReason: "changes_duplicate",
       });
     }
     changeCards.push({
@@ -233,6 +243,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       ) {
         return new DiffmapAnnotationError({
           reason: `Invalid or duplicate Mermaid reference for ${target}`,
+          failureReason: "mermaid_reference",
         });
       }
       targets.add(target);
@@ -246,6 +257,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     ) {
       return new DiffmapAnnotationError({
         reason: `Invalid reference in "${line.text}". Use [[path]], [[path#symbol]], [[path#L12-L30]], or [[<commit>:path#L12-L30]]; source-diff patch references were removed`,
+        failureReason: "reference_syntax",
       });
     }
     for (const ref of line.references) {
@@ -253,6 +265,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       if (ref.rev !== undefined && ref.symbol !== undefined) {
         return new DiffmapAnnotationError({
           reason: `Symbol references read current files. Use a line range with a commit: [[${ref.rev}:${ref.path}#L12-L30]]`,
+          failureReason: "symbol_with_commit",
         });
       }
       if (
@@ -263,6 +276,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       ) {
         return new DiffmapAnnotationError({
           reason: `Invalid file range in "${ref.path}"`,
+          failureReason: "line_range",
         });
       }
     }

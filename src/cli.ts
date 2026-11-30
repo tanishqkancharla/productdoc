@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Cli, z } from "incur";
+import { failureReason } from "./errors.js";
 import { resolveFromInvokeCwd } from "./invokeCwd.js";
 import { packageVersion } from "./packageVersion.js";
 import { listRunningDiffmaps } from "./registry.js";
@@ -83,7 +84,11 @@ async function* runServe(c: ServeContext) {
   });
   readyAt = Date.now();
   if (started instanceof Error) {
-    track("serve_result", { ok: false, error: started.name });
+    track("serve_result", {
+      ok: false,
+      error: started.name,
+      reason: failureReason(started),
+    });
     return c.error({
       code: "DIFFMAP",
       message: `Failed to serve ${c.args.file}: ${started.message.replace(/^diffmap /, "")}`,

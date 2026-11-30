@@ -8,7 +8,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { readDiffmapConfig } from "./readDiffmapConfig.js";
-import { DiffmapFileError, DiffmapServeError } from "./errors.js";
+import {
+  DiffmapFileError,
+  DiffmapServeError,
+  failureReason,
+  failureReasons,
+} from "./errors.js";
 import { findPage, isMarkdownFile, type SpecPage } from "./spec.js";
 import { parseViewerDocument, type ViewerDocument } from "./parseViewer.js";
 import { parseSpec, readSpec } from "./readSpec.js";
@@ -48,7 +53,10 @@ const viewerEventSchema = {
   file_reviewed: {},
   range_changed: {},
   diagram_used: { action: ["play", "fullscreen"] },
-  viewer_error: { kind: ["document", "source", "excerpt", "changes"] },
+  viewer_error: {
+    kind: ["document", "source", "excerpt", "changes"],
+    reason: failureReasons,
+  },
   server_closed: {},
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 
@@ -137,6 +145,7 @@ export async function startServer(input: StartServerInput) {
   if (!dev && !(await isFile(path.join(viewerDist, "index.html")))) {
     return new DiffmapServeError({
       reason: `the viewer is not built in ${viewerDist}. Run \`npm run build:viewer\`, or set DIFFMAP_DEV=1 to serve it from source`,
+      failureReason: "viewer_not_built",
     });
   }
 
@@ -419,6 +428,8 @@ export async function startServer(input: StartServerInput) {
             cause.code === "EADDRINUSE"
               ? `Port ${port} is already in use`
               : cause.message,
+          failureReason:
+            cause.code === "EADDRINUSE" ? "port_in_use" : "listen_failed",
         }),
       );
     });
@@ -431,7 +442,10 @@ export async function startServer(input: StartServerInput) {
   const address = server.address();
   if (address === null || typeof address === "string") {
     await shutdown();
-    return new DiffmapServeError({ reason: "no listen url" });
+    return new DiffmapServeError({
+      reason: "no listen url",
+      failureReason: "listen_failed",
+    });
   }
   const url = `http://127.0.0.1:${address.port}`;
   const registered = await registerRunningDiffmap({
@@ -702,7 +716,7 @@ function documentBody(page: SpecPage, document: unknown) {
   return JSON.stringify({
     page: { file: page.file, slug: page.slug, title: page.title },
     ...(document instanceof Error
-      ? { parseError: document.message }
+      ? { parseError: document.message, parseReason: failureReason(document) }
       : { viewerDocument: document }),
   });
 }
@@ -723,6 +737,7 @@ async function readPage(filePath: string, segment: string) {
   if (page === undefined) {
     return new DiffmapServeError({
       reason: `this spec has no page "${segment}"`,
+      failureReason: "no_page",
     });
   }
   return page;
@@ -760,7 +775,7 @@ async function serveDocument(input: {
       JSON.stringify(
         page instanceof DiffmapServeError
           ? { missingPage: input.page }
-          : { specError: page.message },
+          : { specError: page.message, specReason: failureReason(page) },
       ),
     );
     return;
@@ -871,7 +886,9 @@ async function handleDiffmapRequest(input: {
     input.res.setHeader("content-type", "application/json; charset=utf-8");
     input.res.end(
       JSON.stringify(
-        changes instanceof Error ? { error: changes.message } : { changes },
+        changes instanceof Error
+          ? { error: changes.message, reason: failureReason(changes) }
+          : { changes },
       ),
     );
     return;

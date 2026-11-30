@@ -51,6 +51,7 @@ export function makeSpec<File extends { file: string; source: string }>(
       path: dir,
       reason:
         "no README.md. A spec's README.md is its cover: the problem, the solution, goals, and non-goals",
+      failureReason: "no_readme",
     });
   }
   const numbered: { entry: File; order: number; slug: string }[] = [];
@@ -61,6 +62,7 @@ export function makeSpec<File extends { file: string; source: string }>(
       return new DiffmapSpecError({
         path: dir,
         reason: `${entry.file} needs a number prefix that sets its place in the spec, as in 01-${entry.file}`,
+        failureReason: "page_unnumbered",
       });
     }
     numbered.push({ entry, order: Number(match[1]), slug: match[2]! });
@@ -75,6 +77,7 @@ export function makeSpec<File extends { file: string; source: string }>(
       return new DiffmapSpecError({
         path: dir,
         reason: `${other} and ${entry.file} have the same name after their numbers, so they would share the URL /${slug}`,
+        failureReason: "page_url_clash",
       });
     }
     slugs.set(slug.toLowerCase(), entry.file);

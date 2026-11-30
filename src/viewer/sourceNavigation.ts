@@ -118,7 +118,11 @@ export function useSourceReference(
     void requestSource("source", params).then((result) => {
       // A reference the spec names but the workspace does not have.
       if (result instanceof Error)
-        trackViewerEvent({ event: "viewer_error", kind: "source" });
+        trackViewerEvent({
+          event: "viewer_error",
+          kind: "source",
+          reason: "other",
+        });
       if (active) setResolution({ reference, result });
     });
     return () => {
