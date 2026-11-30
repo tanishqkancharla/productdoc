@@ -10,7 +10,8 @@ Edit the owning rule files, then run `npm run semvariant -- generate` and `npm r
 
 ## Rules
 
-- R0001: Read applicable full rules before editing or reviewing.
+- R0001: Read applicable full rules before editing or reviewing, and confirm before breaking one.
 - R0002: Release product-doc through a separate version commit and staged npm approval.
 - R0003: Use the source viewer when developing from a checkout.
 - R0005: Use the repository-management skill for PRs, issue replies, and releases.
+- R0011: Never log user PII automatically.
