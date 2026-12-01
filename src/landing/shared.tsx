@@ -8,7 +8,7 @@ import demoSource from "./demo.md?raw";
 export { Logo } from "./Logo.tsx";
 import { Logo } from "./Logo.tsx";
 
-export const GITHUB_URL = "https://github.com/tanishqkancharla/diffmap";
+export const GITHUB_URL = "https://github.com/tanishqkancharla/productdoc";
 export const DOCS_URL = `${GITHUB_URL}#readme`;
 
 let demo: Promise<ViewerDocument | Error> | undefined;
@@ -41,7 +41,7 @@ export function BranchPrompt() {
   return (
     <CodeBlock
       lang="text"
-      source="Write a diffmap spec for the changes on this branch. Use github.com/tanishqkancharla/diffmap"
+      source="Write a diffmap spec for the changes on this branch. Use github.com/tanishqkancharla/productdoc"
       highlights={[]}
       notes={[]}
       title={undefined}

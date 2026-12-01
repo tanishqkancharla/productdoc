@@ -16,13 +16,13 @@ The `product-doc` CLI is available on npm, and the `generate-product-doc` skill 
 From your project, ask your agent:
 
 ```text
-Install the generate-product-doc skill from tanishqkancharla/diffmap, then use it to explain how this project works.
+Install the generate-product-doc skill from tanishqkancharla/productdoc, then use it to explain how this project works.
 ```
 
 Or install the skill yourself, selecting your coding agent when prompted:
 
 ```sh
-npx skills add tanishqkancharla/diffmap --skill generate-product-doc
+npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
 For a non-interactive Amp installation, add `--agent amp --yes`. Then ask your agent to use `generate-product-doc` to explain a system, plan work, or review changes. If the current session does not discover the installed skill, reload its skills or start a new session.
@@ -33,13 +33,13 @@ The skill keeps documents in `.diffmap/specs/<name>/`. Productdoc is open source
 
 ### Migrating from Diffmap
 
-Productdoc is the standalone successor to Diffmap, expanding beyond diff review. The npm package is `product-doc`, its executable is `product-doc`, and its website is [productdoc.dev](https://productdoc.dev). The GitHub repository keeps its current URL.
+Productdoc is the standalone successor to Diffmap, expanding beyond diff review. The npm package is `product-doc`, its executable is `product-doc`, and its website is [productdoc.dev](https://productdoc.dev). The GitHub repository is now [tanishqkancharla/productdoc](https://github.com/tanishqkancharla/productdoc); old `tanishqkancharla/diffmap` links redirect there.
 
 Diffmap is deprecated. Use `generate-product-doc` and `product-doc` for new work, not the legacy `generate-diffmap` skill or `@tanishqkancharla/diffmap` package. To switch:
 
 ```sh
 npx skills remove generate-diffmap
-npx skills add tanishqkancharla/diffmap --skill generate-product-doc
+npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
 Then ask your agent for a document as before; the skill runs `npx product-doc@latest guide`. Keep existing documents and shared links rather than copying or deleting them; Productdoc still reads `.diffmap/specs/`. No legacy binary alias or automatic installation migration is added.
@@ -605,7 +605,7 @@ Turn it off with `DIFFMAP_TELEMETRY=0` (or `false`) or `DO_NOT_TRACK=1`. It is a
 
 ## Feedback
 
-Found a bug, hit a confusing error, or want a feature? Search [existing issues](https://github.com/tanishqkancharla/diffmap/issues), then comment on a matching issue or [open a new one](https://github.com/tanishqkancharla/diffmap/issues/new). Describe what you did, what you expected, and what happened, with your Productdoc version (`product-doc --version`). Keep submissions de-identified and prose-only, without PII, code, attachments, or identifying details.
+Found a bug, hit a confusing error, or want a feature? Search [existing issues](https://github.com/tanishqkancharla/productdoc/issues), then comment on a matching issue or [open a new one](https://github.com/tanishqkancharla/productdoc/issues/new). Describe what you did, what you expected, and what happened, with your Productdoc version (`product-doc --version`). Keep submissions de-identified and prose-only, without PII, code, attachments, or identifying details.
 
 Agents follow the [guide's Feedback section](guide.md#feedback) through `gh`, adding the `agent-feedback` label when available and the footer “Reported via Productdoc agent feedback” to issue bodies and comments. Diagnostic metadata is limited to the Productdoc version and agent product name, if known.
 

@@ -4,7 +4,7 @@ Use [product-doc](https://www.npmjs.com/package/product-doc) instead. It is the 
 
 ```sh
 npx skills remove generate-diffmap
-npx skills add tanishqkancharla/diffmap --skill generate-product-doc
+npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
 Then ask your agent for a document as before. The skill runs `npx product-doc@latest guide`. Your `.diffmap/specs/` documents keep working.

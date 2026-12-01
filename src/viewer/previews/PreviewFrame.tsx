@@ -291,7 +291,7 @@ export function RunLocally() {
   return (
     <a
       className={className}
-      href="https://github.com/tanishqkancharla/diffmap/blob/main/guide.md#serve-and-share"
+      href="https://github.com/tanishqkancharla/productdoc/blob/main/guide.md#serve-and-share"
     >
       run this spec with product-doc serve
     </a>

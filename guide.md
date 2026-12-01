@@ -155,9 +155,9 @@ Fences: `mermaid`, `services` (values, `text`, and `table`; add `diff` after eit
 When Productdoc gets in your way or the user has feedback on it, search first and comment on a matching issue instead of opening a duplicate:
 
 ```sh
-gh issue list --repo tanishqkancharla/diffmap --search "<keywords>" --state all
-gh issue create --repo tanishqkancharla/diffmap --title "<summary>" --body "<details and footer>"
-gh issue comment "<issue-number>" --repo tanishqkancharla/diffmap --body "<details and footer>"
+gh issue list --repo tanishqkancharla/productdoc --search "<keywords>" --state all
+gh issue create --repo tanishqkancharla/productdoc --title "<summary>" --body "<details and footer>"
+gh issue comment "<issue-number>" --repo tanishqkancharla/productdoc --body "<details and footer>"
 ```
 
 Keep titles, bodies, and comments de-identified and prose-only (no PII, code or spec snippets, raw logs, screenshots, credentials, private paths, repository/customer names, or links). End with:
@@ -172,5 +172,5 @@ Add `--label agent-feedback` when creating an issue if available. Give the user 
 
 ## Look up the rest
 
-- Full reference and fence syntax → [productdoc README](https://github.com/tanishqkancharla/diffmap#link-call-stacks-to-source-changes)
-- Worked examples → [annotations](https://github.com/tanishqkancharla/diffmap/blob/main/fixtures/annotations/README.md), [diagrams](https://github.com/tanishqkancharla/diffmap/blob/main/fixtures/references/README.md), [services](https://github.com/tanishqkancharla/diffmap/blob/main/fixtures/services/README.md), and [media](https://github.com/tanishqkancharla/diffmap/blob/main/fixtures/media/README.md) fixtures
+- Full reference and fence syntax → [productdoc README](https://github.com/tanishqkancharla/productdoc#link-call-stacks-to-source-changes)
+- Worked examples → [annotations](https://github.com/tanishqkancharla/productdoc/blob/main/fixtures/annotations/README.md), [diagrams](https://github.com/tanishqkancharla/productdoc/blob/main/fixtures/references/README.md), [services](https://github.com/tanishqkancharla/productdoc/blob/main/fixtures/services/README.md), and [media](https://github.com/tanishqkancharla/productdoc/blob/main/fixtures/media/README.md) fixtures

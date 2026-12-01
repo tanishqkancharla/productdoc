@@ -118,7 +118,7 @@ function readOrCreateAnonymousId() {
   });
   if (written instanceof Error) return written;
   process.stderr.write(
-    "productdoc sends anonymous usage data (commands, viewer actions, version, OS). Set DIFFMAP_TELEMETRY=0 to turn it off: https://github.com/tanishqkancharla/diffmap#telemetry\n",
+    "productdoc sends anonymous usage data (commands, viewer actions, version, OS). Set DIFFMAP_TELEMETRY=0 to turn it off: https://github.com/tanishqkancharla/productdoc#telemetry\n",
   );
   return id;
 }

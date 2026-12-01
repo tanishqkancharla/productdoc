@@ -7,7 +7,7 @@
   "author": "Tanishq Kancharla",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tanishqkancharla/diffmap.git"
+    "url": "git+https://github.com/tanishqkancharla/productdoc.git"
   },
   "bin": {
     "diffmap": "bin.js"

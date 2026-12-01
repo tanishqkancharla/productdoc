@@ -9,7 +9,7 @@ Before anything else, tell the user diffmap is deprecated. Offer to switch them 
 
 ```sh
 npx skills remove generate-diffmap
-npx skills add tanishqkancharla/diffmap --skill generate-product-doc
+npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
 Their `.diffmap/specs/` documents keep working. To keep going now, run this from the repo root and follow what it prints:
