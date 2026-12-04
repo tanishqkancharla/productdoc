@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { backgroundColor, border, colors, flex, text } from "maui";
 import { style, useStyles } from "purse-styles";
 import { init } from "md4x/standalone";
+import { loadMermaid } from "../mermaid.ts";
 import { parseViewerDocument, type ViewerDocument } from "../parseViewer.ts";
 import { CodeBlock } from "../viewer/CodeBlock.tsx";
 import demoSource from "./demo.md?raw";
@@ -15,7 +16,7 @@ let demo: Promise<ViewerDocument | Error> | undefined;
 
 /** The realistic spec the scroll demo shows. */
 function loadDemo() {
-  demo ??= init().then(() =>
+  demo ??= Promise.all([init(), loadMermaid()]).then(() =>
     parseViewerDocument(demoSource, "sessions-in-postgres.md"),
   );
   return demo;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, FileSearch, FileText, Link, LinkBreak, P } from "maui";
 import { style, useStyles } from "purse-styles";
 import { init } from "md4x/standalone";
+import { loadMermaid } from "../mermaid.ts";
 import { parseViewerDocument } from "../parseViewer.ts";
 import { WORKING } from "../changes.ts";
 import {
@@ -38,7 +39,7 @@ import {
 let parserReady: Promise<void> | undefined;
 
 function readyGistParser() {
-  parserReady ??= init();
+  parserReady ??= Promise.all([init(), loadMermaid()]).then(() => undefined);
   return parserReady;
 }
 

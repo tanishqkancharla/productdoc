@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Flex, Link, LinkBreak, P } from "maui";
 import { init } from "md4x/standalone";
 import type { SpecPage } from "../spec.ts";
+import { loadMermaid } from "../mermaid.ts";
 import { parseViewerDocument } from "../parseViewer.ts";
 import type { ViewerDocument } from "../parseViewer.ts";
 import { ViewerApp } from "../viewer/ViewerApp.tsx";
@@ -47,7 +48,7 @@ const pullsBySha = new Map<
 >();
 
 function readyParser() {
-  parserReady ??= init();
+  parserReady ??= Promise.all([init(), loadMermaid()]).then(() => undefined);
   return parserReady;
 }
 

@@ -35,6 +35,8 @@ export async function respondReader(
   if (!wantsMarkdown) {
     return asset(env, request, "/shared.html", "text/html; charset=utf-8", {
       ...discovery,
+      // The reader app fetches this first; the browser starts it while the app's code downloads.
+      Link: `${discovery.Link}, </api/documents/${id}>; rel="preload"; as="fetch"; crossorigin`,
       "Cache-Control": "no-store",
     });
   }

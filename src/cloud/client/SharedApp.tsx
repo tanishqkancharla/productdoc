@@ -3,6 +3,7 @@ import { FileSearch, P } from "maui";
 import { init } from "md4x/standalone";
 import { WORKING, type Changes, type Rev } from "../../changes.ts";
 import { HostFilesContext, type HostFiles } from "../../host/files.ts";
+import { hasMermaid, loadMermaid } from "../../mermaid.ts";
 import { parseViewerDocument } from "../../parseViewer.ts";
 import { findPage, makeSpec, type Spec, type SpecPage } from "../../spec.ts";
 import { ChangesLoaderContext } from "../../viewer/changesSource.ts";
@@ -61,7 +62,13 @@ export function SharedApp() {
   useEffect(() => {
     if (!isDocumentId(id)) return;
     // oxlint-disable-next-line typescript/no-floating-promises -- The effect owns this load.
-    void loadDocument(id).then(setView);
+    void loadDocument(id).then(setView, () =>
+      // A page source or the Mermaid renderer failed to download.
+      setView({
+        kind: "failed",
+        message: "productdoc.dev can't be reached right now.",
+      }),
+    );
   }, [id]);
 
   if (!isDocumentId(id) || view.kind === "missing") {
@@ -190,19 +197,24 @@ async function loadDocument(id: string): Promise<View> {
       kind: "ready",
       loaded: { info, spec: undefined, changes: {}, files: {} },
     };
-  const pages = await Promise.all(
+  // Pages, changes, and files load in one round, and Mermaid's renderer only when a page draws a diagram.
+  const loadPages = Promise.all(
     Object.entries(manifest.pages).map(async ([file, ref]) => ({
       file,
       source: await (await fetch(blobUrl(id, ref.hash))).text(),
     })),
   );
-  const [changes, files] = await Promise.all([
+  const [pages, changes, files] = await Promise.all([
+    loadPages,
     manifest.changes === undefined
       ? {}
       : getJson(blobUrl(id, manifest.changes.hash)),
     manifest.files === undefined
       ? {}
       : getJson(blobUrl(id, manifest.files.hash)),
+    loadPages.then((loaded) =>
+      hasMermaid(loaded.map((page) => page.source)) ? loadMermaid() : undefined,
+    ),
   ]);
   return {
     kind: "ready",
