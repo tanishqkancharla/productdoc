@@ -6,3 +6,4 @@
 ## Rules
 
 - R0006: Load the Maui skill before changing application UI.
+- R0012: Leave the gist and GitHub viewer pages as they are; native sharing will replace them.
