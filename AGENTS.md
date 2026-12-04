@@ -15,3 +15,4 @@ Edit the owning rule files, then run `npm run semvariant -- generate` and `npm r
 - R0003: Use the source viewer when developing from a checkout.
 - R0005: Use the repository-management skill for PRs, issue replies, and releases.
 - R0011: Never log user PII automatically.
+- R0013: Deploy productdoc's three parts separately; only the share worker needs a Cloudflare sign-in from the maintainer.
