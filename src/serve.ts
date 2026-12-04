@@ -673,11 +673,17 @@ function sendIndex(
       `'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'`,
     ),
   );
+  // main.tsx fetches this exact URL, so the preload is the request it uses rather than a second download.
+  const documentUrl = `/__diffmap/document?${new URLSearchParams({ page: pageSegment(pathname) })}`;
   res.end(
     html
       .replaceAll(
         "<title>diffmap</title>",
         `<title>${escapeHtml(title)}</title>`,
+      )
+      .replace(
+        'href="/__diffmap/document"',
+        `href="${escapeHtml(documentUrl)}"`,
       )
       .replaceAll(/<(script|link rel="modulepreload")/g, `<$1 nonce="${nonce}"`)
       .replace(

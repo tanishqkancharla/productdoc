@@ -522,6 +522,30 @@ test(
 );
 
 test(
+  "startServer preloads the exact page URL the viewer fetches",
+  { timeout: 30_000 },
+  async () => {
+    const server = assertStarted(
+      await startServer({ filePath: sampleSpec, workspaceRoot: packageRoot }),
+    );
+    try {
+      const page = await (await fetch(`${server.url}/two%20words/`)).text();
+      const preloads = [
+        ...page.matchAll(/<link\s+rel="preload"\s+href="([^"]+)"/g),
+      ].map((match) => match[1]);
+      // main.tsx asks for `/__diffmap/document?${new URLSearchParams({ page })}` and `/__diffmap/spec`; another URL is a second download.
+      assert.deepEqual(preloads, [
+        "/__diffmap/document?page=two+words",
+        "/__diffmap/spec",
+      ]);
+    } finally {
+      await server.shutdown();
+      await waitForClosed(server);
+    }
+  },
+);
+
+test(
   "startServer passes on only known viewer events posted as JSON",
   { timeout: 30_000 },
   async () => {

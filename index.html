@@ -48,10 +48,16 @@
       })();
     </script>
     <title>diffmap</title>
-    <!-- main.tsx fetches the spec; start it while the viewer's code downloads. -->
+    <!-- main.tsx fetches the page and the spec; start both while the viewer's code downloads. `serve` adds the page to the document URL. -->
     <link
       rel="preload"
       href="/__diffmap/document"
+      as="fetch"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href="/__diffmap/spec"
       as="fetch"
       crossorigin="anonymous"
     />
