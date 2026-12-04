@@ -51,6 +51,7 @@ export function PreviewBlock(props: {
                   page={page.url}
                   initialPath={[id]}
                   mode="live"
+                  lazy
                   maxHeight={560}
                   label={
                     info === undefined
