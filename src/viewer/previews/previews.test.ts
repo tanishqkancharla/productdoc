@@ -69,7 +69,17 @@ test("a flow names what is wrong with it", () => {
     String(
       parseViewerDocument("# Buttons\n\n```preview\nPrimary\n```\n", "spec.md"),
     ),
-    /nor a Storybook story ID/,
+    /or a Storybook story ID/,
+  );
+  // serve passes one dev app through its address, so two ports in one spec can't both show.
+  assert.match(
+    String(
+      parseViewerDocument(
+        "# App\n\n```preview\nhttp://localhost:3000/a\nhttp://localhost:3001/b\nhttps://example.com\n```\n",
+        "spec.md",
+      ),
+    ),
+    /one running dev app, but this preview names http:\/\/localhost:3000 and http:\/\/localhost:3001/,
   );
   for (const ref of [
     "media/Button.preview.tsx",
@@ -82,7 +92,7 @@ test("a flow names what is wrong with it", () => {
           "spec.md",
         ),
       ),
-      /nor a Storybook story ID/,
+      /or a Storybook story ID/,
     );
   const files = parseFlow(
     "media/LogIn.preview.tsx#Empty\n  media/LogIn.preview.tsx#Filled: Fill in the form",

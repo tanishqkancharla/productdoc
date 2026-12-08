@@ -936,3 +936,61 @@ test(
     }
   },
 );
+
+test(
+  "startServer passes a URL preview's running dev app through its own address",
+  { timeout: 30_000 },
+  async () => {
+    const app = http.createServer((req, res) => {
+      res.writeHead(200, {
+        "content-type": "text/plain",
+        "x-frame-options": "DENY",
+        "content-security-policy": "frame-ancestors 'none'; img-src 'self'",
+      });
+      res.end(`app ${req.url} for ${req.headers.host}`);
+    });
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    const appPort = (app.address() as net.AddressInfo).port;
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "url-preview-"));
+    await fs.writeFile(
+      path.join(dir, "README.md"),
+      `# App\n\n\`\`\`preview\nhttp://127.0.0.1:${appPort}/settings\n\`\`\`\n`,
+    );
+    const server = assertStarted(
+      await startServer({ filePath: dir, workspaceRoot: dir }),
+    );
+    try {
+      // The frame's page and its files come from the app, addressed as the app, without the headers that forbid framing.
+      const framed = await fetch(`${server.url}/settings?tab=1`, {
+        headers: { "sec-fetch-dest": "iframe" },
+      });
+      assert.equal(
+        await framed.text(),
+        `app /settings?tab=1 for 127.0.0.1:${appPort}`,
+      );
+      assert.ok(!framed.headers.has("x-frame-options"));
+      assert.equal(
+        framed.headers.get("content-security-policy"),
+        "img-src 'self'",
+      );
+      const script = await fetch(`${server.url}/src/main.js`, {
+        headers: { "sec-fetch-dest": "script" },
+      });
+      assert.match(await script.text(), /^app \/src\/main\.js/);
+      // The same path opened in a tab is the doc, and the viewer's own routes stay its own.
+      const tab = await fetch(`${server.url}/settings`, {
+        headers: { "sec-fetch-dest": "document" },
+      });
+      assert.doesNotMatch(await tab.text(), /^app /);
+      const config = await fetch(`${server.url}/__diffmap/config`, {
+        headers: { "sec-fetch-dest": "empty" },
+      });
+      assert.doesNotMatch(await config.text(), /^app /);
+    } finally {
+      await server.shutdown();
+      await waitForClosed(server);
+      await new Promise((resolve) => app.close(resolve));
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  },
+);

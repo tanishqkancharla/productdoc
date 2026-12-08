@@ -14,6 +14,8 @@ import {
   findPreviewBuild,
   previewPageUrl,
   runPreviewCommand,
+  specDevApp,
+  withSizeScript,
   writeInlinePreviews,
 } from "./previewBuild.js";
 import {
@@ -28,6 +30,7 @@ import {
   parseViewerDocument,
   type ViewerDocument,
 } from "./parseViewer.js";
+import { proxyDevAppUpgrade, proxyToDevApp } from "./devApp.js";
 import { fingerprint } from "./preview/protocol.js";
 import { parseSpec, readSpec } from "./readSpec.js";
 import {
@@ -219,6 +222,8 @@ export async function startServer(input: StartServerInput) {
     previewProcess.on("error", noop);
   };
   let outline = pageOutline(read.spec.pages);
+  /** The author's running dev app that URL previews show, passed through this address. */
+  let devApp = specDevApp(parsed.map((page) => page.document));
   const changedPages = new Set<string>();
   const sendReload = async () => {
     const files = [...changedPages];
@@ -227,6 +232,11 @@ export async function startServer(input: StartServerInput) {
     const next = await readSpec(filePath);
     const nextOutline =
       next instanceof Error ? next.message : pageOutline(next.spec.pages);
+    if (!(next instanceof Error)) {
+      const pages = parseSpec(next);
+      if (!(pages instanceof Error))
+        devApp = specDevApp(pages.map((page) => page.document));
+    }
     if (previewBuild !== undefined && !(next instanceof Error)) {
       const pages = parseSpec(next);
       // A new or edited ```tsx preview fence becomes a new file, which restarts the preview build.
@@ -268,37 +278,43 @@ export async function startServer(input: StartServerInput) {
     });
   });
   // Live reload rides a WebSocket, as Vite's did. An EventSource would hold one of the browser's six HTTP/1.1 connections per tab.
-  server.on("upgrade", (req: http.IncomingMessage, socket: Duplex) => {
-    const requestUrl = parseRequestUrl(req.url);
-    if (requestUrl?.pathname !== "/__diffmap/events") {
-      // Vite's own listener answers its HMR socket in DIFFMAP_DEV.
-      if (vite === undefined) socket.destroy();
-      return;
-    }
-    const key = req.headers["sec-websocket-key"];
-    if (
-      !isAllowedHost(req.headers.host) ||
-      typeof key !== "string" ||
-      (req.headers.origin !== undefined &&
-        requestUrl.searchParams.get("token") !== reloadToken)
-    ) {
-      socket.destroy();
-      return;
-    }
-    const accept = createHash("sha1")
-      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
-      .digest("base64");
-    socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
-    );
-    reloadClients.add(socket);
-    socket.on("data", (frame: Buffer) => {
-      // The page only ever sends a close frame (opcode 8) when it unloads.
-      if (((frame[0] ?? 0) & 0x0f) === 8) socket.end();
-    });
-    socket.on("error", noop);
-    socket.once("close", () => reloadClients.delete(socket));
-  });
+  server.on(
+    "upgrade",
+    (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
+      const requestUrl = parseRequestUrl(req.url);
+      if (requestUrl?.pathname !== "/__diffmap/events") {
+        // Vite's own listener answers its HMR socket in DIFFMAP_DEV.
+        if (vite !== undefined) return;
+        if (devApp !== undefined && isAllowedHost(req.headers.host))
+          proxyDevAppUpgrade(devApp, req, socket, head);
+        else socket.destroy();
+        return;
+      }
+      const key = req.headers["sec-websocket-key"];
+      if (
+        !isAllowedHost(req.headers.host) ||
+        typeof key !== "string" ||
+        (req.headers.origin !== undefined &&
+          requestUrl.searchParams.get("token") !== reloadToken)
+      ) {
+        socket.destroy();
+        return;
+      }
+      const accept = createHash("sha1")
+        .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      reloadClients.add(socket);
+      socket.on("data", (frame: Buffer) => {
+        // The page only ever sends a close frame (opcode 8) when it unloads.
+        if (((frame[0] ?? 0) & 0x0f) === 8) socket.end();
+      });
+      socket.on("error", noop);
+      socket.once("close", () => reloadClients.delete(socket));
+    },
+  );
 
   async function shutdown() {
     if (shuttingDown) return;
@@ -327,6 +343,31 @@ export async function startServer(input: StartServerInput) {
     closedBarrier.resolve();
   }
 
+  /**
+   * Whether a request is for the dev app rather than the viewer. The browser marks a page opened in a tab
+   * apart from one in a frame, so a doc page and an app route with the same path never collide; the frame's
+   * scripts and images go to the app unless they name one of the viewer's own files.
+   */
+  async function isDevAppRequest(req: http.IncomingMessage) {
+    const dest = req.headers["sec-fetch-dest"];
+    const pathname = parseRequestUrl(req.url)?.pathname ?? "/";
+    if (dest === "document" || pathname.startsWith("/__diffmap")) return false;
+    if (dest === "iframe") return true;
+    if (vite !== undefined)
+      return !/^\/(?:src\/|@|node_modules\/|__vite|index\.html$|$)/.test(
+        pathname,
+      );
+    if (pathname === "/" || pathname === "/index.html") return false;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return true;
+    }
+    const asset = path.join(viewerDist, path.normalize(decoded));
+    return !(asset.startsWith(viewerDist + path.sep) && (await isFile(asset)));
+  }
+
   async function handleRequest(
     req: http.IncomingMessage,
     res: http.ServerResponse,
@@ -338,6 +379,10 @@ export async function startServer(input: StartServerInput) {
       res.end(
         `Blocked request. This host (${req.headers.host}) is not allowed.`,
       );
+      return;
+    }
+    if (devApp !== undefined && (await isDevAppRequest(req))) {
+      proxyToDevApp(devApp, req, res);
       return;
     }
     // Only the viewer page runs script (sendIndex allows its own); a repo file served as a page, such as an SVG, runs none.
@@ -899,18 +944,11 @@ const HTML_PREVIEW_PATH = "/__diffmap/html/";
 const HTML_PREVIEW_POLICY =
   "sandbox allow-scripts allow-forms; frame-ancestors 'self'";
 
-/** Reports the page's size to the viewer, which can't measure an opaque origin's frame. */
-const HTML_PREVIEW_SIZE_SCRIPT = `<script>(()=>{const r=document.documentElement;let l="";const s=()=>{const w=r.scrollWidth,h=Math.ceil(r.getBoundingClientRect().height),k=w+"x"+h;if(k===l)return;l=k;parent.postMessage({type:"preview-size",width:w,height:h},"*")};new ResizeObserver(s).observe(r);addEventListener("load",s);s()})()</script>`;
-
 function sendHtmlPreview(res: http.ServerResponse, html: string) {
   res.statusCode = 200;
   res.setHeader("content-type", "text/html; charset=utf-8");
   res.setHeader("cache-control", "no-cache");
-  res.end(
-    /<\/body>/i.test(html)
-      ? html.replace(/<\/body>/i, `${HTML_PREVIEW_SIZE_SCRIPT}</body>`)
-      : `${html}${HTML_PREVIEW_SIZE_SCRIPT}`,
-  );
+  res.end(withSizeScript(html));
 }
 
 function contentSecurityPolicy(scriptSources: string) {

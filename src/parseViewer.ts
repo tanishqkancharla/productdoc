@@ -23,7 +23,9 @@ import {
 import { GALLERY_LAYOUTS } from "./media.js";
 import { parseMermaidDiagram } from "./mermaid.js";
 import {
+  devAppOrigin,
   isHtmlRef,
+  isUrlRef,
   isPreviewRef,
   parseFence,
   type Fence,
@@ -149,14 +151,23 @@ export function parseViewerDocument(source: string, path = "spec") {
           failureReason: "preview_story",
         });
       const invalid = fence.stories.find(
-        (story) => !isPreviewRef(story) && !isHtmlRef(story),
+        (story) =>
+          !isPreviewRef(story) && !isHtmlRef(story) && !isUrlRef(story),
       );
+      const apps = new Set(
+        fence.stories.flatMap((line) => devAppOrigin(line) ?? []),
+      );
+      if (apps.size > 1)
+        return new DiffmapAnnotationError({
+          reason: `a spec shows one running dev app, but this preview names ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
+          failureReason: "preview_story",
+        });
       if (fence.stories.length === 0 || invalid !== undefined)
         return new DiffmapAnnotationError({
           reason:
             invalid === undefined
-              ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, or a Storybook story ID"
-              : `preview "${invalid}" is neither a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, nor a Storybook story ID, such as design-button--primary`,
+              ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, a URL such as http://localhost:3000/settings, or a Storybook story ID"
+              : `preview "${invalid}" is not a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, a URL such as http://localhost:3000/settings, or a Storybook story ID, such as design-button--primary`,
           failureReason: "preview_story",
         });
       continue;

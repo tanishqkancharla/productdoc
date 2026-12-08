@@ -331,3 +331,47 @@ test("share uploads the preview build for live previews, but not one that inline
   assert.match(keyed.message, /assets\/app\.js .*AWS access key/);
   assert.equal(api.requests.filter((r) => r.startsWith("PUT")).length, puts);
 });
+
+test("share uploads HTML previews and the files they link, without a preview build", async (t) => {
+  const api = await fakeProductdoc();
+  const { root, spec } = await specRepo();
+  process.env.PRODUCTDOC_TOKEN = "test-token";
+  t.after(async () => {
+    delete process.env.PRODUCTDOC_TOKEN;
+    await api.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await fs.appendFile(
+    path.join(spec, "README.md"),
+    "\n```preview\nmedia/email.html\n```\n\n```html preview\n<p>Bye</p>\n```\n",
+  );
+  await fs.mkdir(path.join(spec, "media"));
+  await fs.writeFile(
+    path.join(spec, "media", "email.html"),
+    '<body><img src="logo.svg"><a href="https://example.com/x.png">x</a><img src="../../../secret.png"></body>',
+  );
+  await fs.writeFile(path.join(spec, "media", "logo.svg"), "<svg/>");
+  await fs.writeFile(path.join(root, "secret.png"), "outside");
+
+  const shared = await shareDocument({
+    dir: spec,
+    workspaceRoot: root,
+    origin: api.origin,
+    allow: [],
+    log: () => {},
+  });
+  assert.ok(!(shared instanceof Error), String(shared));
+  const previews = api.manifests.get(shared.id)?.previews;
+  assert.equal(previews?.doc, "");
+  const { fingerprint } = await import("../preview/protocol.js");
+  // Only files beside the spec go up: the image the email links, not a file outside the spec or another site's.
+  assert.deepEqual(Object.keys(previews?.files ?? {}).toSorted(), [
+    "html/media/email.html",
+    "html/media/logo.svg",
+    `inline-html/${fingerprint("<p>Bye</p>")}.html`,
+  ]);
+  assert.match(
+    api.blobs.get(previews!.files["html/media/email.html"]!.hash)!.toString(),
+    /preview-size[\s\S]*<\/body>/,
+  );
+});

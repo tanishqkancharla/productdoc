@@ -49,7 +49,7 @@ export type Fence =
     }
   | {
       kind: "preview";
-      /** One preview per line: a preview file's export, a Storybook story ID, or an HTML file beside the spec. */
+      /** One preview per line: a preview file's export, a Storybook story ID, an HTML file beside the spec, or a URL. */
       stories: string[];
       /** From ```html preview: HTML written in the page, shown in a sandboxed frame. */
       inlineHtml?: string;
@@ -108,6 +108,23 @@ export function isPreviewRef(line: string) {
 /** `media/draft/email.html`: an HTML file beside the spec, shown as is in a sandboxed frame. Not a flow state: it has no play function. */
 export function isHtmlRef(line: string) {
   return /^[^#\s:]+\.html?$/i.test(line);
+}
+
+/** `http://localhost:3000/settings` or `https://stripe.com/pricing`: a web page, shown in a frame. Not a flow state. */
+export function isUrlRef(line: string) {
+  return /^https?:\/\/\S+$/i.test(line);
+}
+
+/**
+ * The origin of the author's running dev app, for a URL on this machine, such as `http://localhost:3000`.
+ * `serve` passes the app through its own address, so the page shows on a laptop and behind a portal alike.
+ */
+export function devAppOrigin(line: string) {
+  if (!isUrlRef(line)) return undefined;
+  const url = new URL(line);
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    ? url.origin
+    : undefined;
 }
 
 /** Where `serve`, `validate`, and `share` write a ```tsx preview fence so the preview build compiles it: the `inline-previews` folder beside the spec, where the preview build's usual glob finds it, named by the fence's content. */

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { colors, spacing, text } from "maui";
 import { style, useStyles } from "purse-styles";
 import { deploymentUrl } from "../../diffmapConfig.js";
-import { isHtmlRef } from "../../parseFence.js";
+import { isHtmlRef, isUrlRef } from "../../parseFence.js";
 import { fingerprint, type PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
 import { useViewerMode } from "../viewerMode.ts";
@@ -14,6 +14,7 @@ import {
 } from "./config.ts";
 import { HtmlFrame } from "./HtmlFrame.tsx";
 import { PreviewFrame, RunLocally } from "./PreviewFrame.tsx";
+import { UrlFrame } from "./UrlFrame.tsx";
 
 /** A `preview` fence: each story or HTML page it lists, live, side by side when they fit. */
 export function PreviewBlock(props: {
@@ -33,10 +34,14 @@ export function PreviewBlock(props: {
   const cell = useStyles(styles.cell);
   const name = useStyles(styles.name);
   const note = useStyles(styles.note);
+  // A shared document hosts its HTML previews beside its preview build, as `serve` does locally.
+  const hosted = usePreviewsSource().page;
+  const htmlSource = (served: string, shared: string) =>
+    hosted === undefined ? served : new URL(shared, hosted).href;
   const htmlCell = (key: string, label: string, src: string) => (
     <div key={key} className={cell}>
       <div className={name}>{label}</div>
-      {local ? (
+      {local || hosted !== undefined ? (
         <HtmlFrame src={src} label={label} />
       ) : (
         <Notice>
@@ -55,20 +60,33 @@ export function PreviewBlock(props: {
           {htmlCell(
             "inline",
             props.title ?? "HTML",
-            `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
+            htmlSource(
+              `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
+              `inline-html/${fingerprint(props.inlineHtml)}.html`,
+            ),
           )}
         </div>
-      ) : !props.stories.some((line) => isHtmlRef(line)) &&
+      ) : !props.stories.some((line) => isHtmlRef(line) || isUrlRef(line)) &&
         "message" in page ? (
         page.message
       ) : (
         <div className={grid}>
           {props.stories.map((id) => {
+            if (isUrlRef(id))
+              return (
+                <div key={id} className={cell}>
+                  <div className={name}>{urlLabel(id)}</div>
+                  <UrlFrame url={id} label={urlLabel(id)} />
+                </div>
+              );
             if (isHtmlRef(id))
               return htmlCell(
                 id,
                 id.split("/").at(-1) ?? id,
-                `/__diffmap/html/${id.split("/").map(encodeURIComponent).join("/")}`,
+                htmlSource(
+                  `/__diffmap/html/${encodedPath(id)}`,
+                  `html/${encodedPath(id)}`,
+                ),
               );
             const info = catalog?.get(id);
             const label =
@@ -158,6 +176,16 @@ export function usePreviewPage(): { url: string } | { message: ReactNode } {
       ),
     };
   return { url };
+}
+
+/** `http://localhost:3000/settings` reads "localhost:3000/settings". */
+function urlLabel(url: string) {
+  const parsed = new URL(url);
+  return `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
+}
+
+function encodedPath(file: string) {
+  return file.split("/").map(encodeURIComponent).join("/");
 }
 
 function Notice(props: { children: ReactNode }) {

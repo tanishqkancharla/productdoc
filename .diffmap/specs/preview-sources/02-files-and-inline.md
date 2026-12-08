@@ -1,6 +1,6 @@
 # Files and inline code
 
-Built, not released yet. Not everything needs the app. An email draft, a design mock, or a quick component can be a plain file, or written right in the page.
+Released in 0.21.0; shared links show HTML once the share site is redeployed. Not everything needs the app. An email draft, a design mock, or a quick component can be a plain file, or written right in the page.
 
 ## HTML files
 
@@ -43,9 +43,9 @@ for (const fence of tsxPreviewFences(page)) {
 removeFilesOfFencesThatWentAway();
 ```
 
-## Not on shared links yet
+## On shared links
 
-Shared links show `tsx` previews, inline or not, because `share` uploads the preview build. HTML files and `html preview` fences show only with `serve` for now; a shared doc says so in their place.
+Shared links show every kind here. `share` uploads the preview build, which already holds the inline `tsx` previews, plus each HTML file, the files beside the doc it links such as its images, and each `html preview` fence. They're served from the doc's own preview address, apart from share.productdoc.dev.
 
 ## Keeping them safe
 

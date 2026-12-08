@@ -1,6 +1,6 @@
 # URLs
 
-Proposed. Sometimes the app is already running, and the best preview is the real page with real data. Write its URL:
+Built, not released yet: the running dev app and other sites, in a fixed window. Sizes such as `375x800`, the framing check for other sites, and snapshots on shared links are still proposed. Sometimes the app is already running, and the best preview is the real page with real data. Write its URL:
 
 ````text
 ```preview [Settings]
@@ -16,7 +16,7 @@ The reader sees the real page, live, clickable, and still signed in to your app.
 If the dev server isn't running or the route doesn't exist, the block says "Nothing at localhost:3000/settings. Start your dev server, then retry", so a wrong URL shows right away.
 
 ```ts
-// Proposed: serve passes the app's requests through to your dev server.
+// serve passes the app's requests through to your dev server.
 function route(req: Request) {
   if (req.path.startsWith("/__diffmap/")) return viewer(req);
   // The browser marks a top-level page apart from a page inside a frame,

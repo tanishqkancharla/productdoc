@@ -37,7 +37,7 @@ export type Manifest = {
 export type SharedPreviews = {
   /** The spec's path from the build's root, which the build's page reads as `?doc=`. */
   doc: string;
-  /** Every file the build wrote, by its path in the build, with `previews.html` at the top. */
+  /** Every file the build wrote, by its path in the build, with `previews.html` at the top, and HTML previews under `html/` and `inline-html/`. */
   files: Record<string, BlobRef>;
 };
 
@@ -118,8 +118,8 @@ function parsePreviews(value: unknown): SharedPreviews | undefined | "invalid" {
   if (typeof doc !== "string" || (doc !== "" && !isSafePath(doc)))
     return "invalid";
   const refs = parseRefs(files);
-  if (refs === undefined || refs["previews.html"] === undefined)
-    return "invalid";
+  // A document with only HTML previews has no build page.
+  if (refs === undefined || Object.keys(refs).length === 0) return "invalid";
   return { doc, files: refs };
 }
 

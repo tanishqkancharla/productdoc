@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { isHtmlRef, parsePreviewFileRef } from "./parseFence.js";
+import { devAppOrigin, isHtmlRef, parsePreviewFileRef } from "./parseFence.js";
 import { collectFences, type ViewerDocument } from "./parseViewer.js";
 
 /** `.product-doc/previews.json`: commands that write a repo's preview files as static files, with a `previews.html` that renders them. */
@@ -108,6 +108,16 @@ export async function buildPreviews(
   return undefined;
 }
 
+/** Reports the page's size to the viewer, which can't measure a sandboxed or cross-origin frame. */
+const HTML_PREVIEW_SIZE_SCRIPT = `<script>(()=>{const r=document.documentElement;let l="";const s=()=>{const w=r.scrollWidth,h=Math.ceil(r.getBoundingClientRect().height),k=w+"x"+h;if(k===l)return;l=k;parent.postMessage({type:"preview-size",width:w,height:h},"*")};new ResizeObserver(s).observe(r);addEventListener("load",s);s()})()</script>`;
+
+/** An HTML preview as `serve` and shared links send it: with the script that reports its size. */
+export function withSizeScript(html: string) {
+  return /<\/body>/i.test(html)
+    ? html.replace(/<\/body>/i, `${HTML_PREVIEW_SIZE_SCRIPT}</body>`)
+    : `${html}${HTML_PREVIEW_SIZE_SCRIPT}`;
+}
+
 /** Whether a preview file's source exports `name`, read without running it. */
 export function exportsName(source: string, name: string) {
   const escaped = name.replace(/\$/g, "\\$");
@@ -191,6 +201,11 @@ export async function buildSpecPreviews(
           ? fence.states.map((state) => state.story)
           : [],
     );
+  const apps = new Set(lines.flatMap((line) => devAppOrigin(line) ?? []));
+  if (apps.size > 1)
+    return new Error(
+      `a spec shows one running dev app, but its previews name ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
+    );
   for (const line of lines.filter(isHtmlRef)) {
     const file = path.resolve(specDir, line);
     const found = await fs.stat(file).catch(() => undefined);
@@ -244,4 +259,17 @@ export async function checkPreviewFiles(
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
   }
+}
+
+/** The running dev app a spec's previews show, such as `http://localhost:3000`, which `serve` passes through. */
+export function specDevApp(documents: ViewerDocument[]) {
+  for (const fence of documents.flatMap((document) =>
+    collectFences(document.nodes),
+  ))
+    if (fence.kind === "preview")
+      for (const line of fence.stories) {
+        const origin = devAppOrigin(line);
+        if (origin !== undefined) return origin;
+      }
+  return undefined;
 }

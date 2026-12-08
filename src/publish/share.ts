@@ -12,8 +12,10 @@ import {
 } from "../cloud/protocol.js";
 import { DiffmapShareError, ProductdocRequestError } from "../errors.js";
 import { isLocalMedia, isVideoSource } from "../media.js";
-import { collectMedia } from "../parseViewer.js";
-import { buildSpecPreviews } from "../previewBuild.js";
+import { isHtmlRef } from "../parseFence.js";
+import { collectFences, collectMedia } from "../parseViewer.js";
+import { fingerprint } from "../preview/protocol.js";
+import { buildSpecPreviews, withSizeScript } from "../previewBuild.js";
 import { parseSpec, readSpec } from "../readSpec.js";
 import { readSnapshots } from "../share.js";
 import { forgetToken, login, savedToken } from "./auth.js";
@@ -286,7 +288,14 @@ async function bundlePreviews(
   );
   try {
     const build = await buildSpecPreviews(specDir, documents, outDir);
-    if (build === undefined || build instanceof Error) return build;
+    if (build instanceof Error) return build;
+    // HTML previews ride along under html/ and inline-html/, beside the build, as `serve` shows them.
+    for (const [name, bytes] of await htmlPreviewFiles(specDir, documents)) {
+      await fs.mkdir(path.dirname(path.join(outDir, name)), {
+        recursive: true,
+      });
+      await fs.writeFile(path.join(outDir, name), bytes);
+    }
     const files: Record<string, BlobRef> = {};
     for (const entry of await fs.readdir(outDir, {
       recursive: true,
@@ -309,13 +318,74 @@ async function bundlePreviews(
         "application/octet-stream",
       );
     }
+    if (Object.keys(files).length === 0) return undefined;
     return {
-      doc: path.relative(build.root, specDir).split(path.sep).join("/"),
+      doc:
+        build === undefined
+          ? ""
+          : path.relative(build.root, specDir).split(path.sep).join("/"),
       files,
     };
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * The spec's HTML previews as a shared document serves them: each HTML file a preview block lists, under
+ * `html/` by its path from the spec, with the files beside the spec it links, such as its images; and each
+ * `html preview` fence as `inline-html/<fingerprint>.html`.
+ */
+async function htmlPreviewFiles(
+  specDir: string,
+  documents: Parameters<typeof buildSpecPreviews>[1],
+) {
+  const out = new Map<string, Buffer>();
+  const fences = documents.flatMap((document) => collectFences(document.nodes));
+  const root = path.resolve(specDir);
+  const inside = (file: string) => file.startsWith(root + path.sep);
+  const pending = fences.flatMap((fence) =>
+    fence.kind === "preview" ? fence.stories.filter(isHtmlRef) : [],
+  );
+  const seen = new Set<string>();
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const file = path.resolve(root, next);
+    if (seen.has(file) || !inside(file)) continue;
+    seen.add(file);
+    const bytes = await fs.readFile(file).catch(() => undefined);
+    if (bytes === undefined) continue;
+    const name = `html/${path.relative(root, file).split(path.sep).join("/")}`;
+    if (!/\.html?$/i.test(file)) {
+      out.set(name, bytes);
+      continue;
+    }
+    const html = bytes.toString("utf8");
+    out.set(name, Buffer.from(withSizeScript(html)));
+    // Relative links only: a path with a scheme, or from the site's root, isn't a file beside the spec.
+    for (const match of html.matchAll(
+      /(?:\b(?:src|href)\s*=\s*["']|url\(\s*["']?)([^"')#?\s]+)/gi,
+    )) {
+      const link = match[1]!;
+      if (/^(?:[a-z][\w+.-]*:|\/)/i.test(link)) continue;
+      try {
+        pending.push(
+          path.relative(
+            root,
+            path.resolve(path.dirname(file), decodeURIComponent(link)),
+          ),
+        );
+      } catch {
+        // A malformed escape names no file.
+      }
+    }
+  }
+  for (const fence of fences)
+    if (fence.kind === "preview" && fence.inlineHtml !== undefined)
+      out.set(
+        `inline-html/${fingerprint(fence.inlineHtml)}.html`,
+        Buffer.from(withSizeScript(fence.inlineHtml)),
+      );
+  return out;
 }
 
 /** Which of these absolute paths git ignores. Outside a repository, none. */
