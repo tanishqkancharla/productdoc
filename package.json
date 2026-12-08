@@ -1,6 +1,6 @@
 {
   "name": "product-doc",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "Visual documents to explain systems, plan work, and review changes",
   "homepage": "https://productdoc.dev",
   "license": "MIT",
