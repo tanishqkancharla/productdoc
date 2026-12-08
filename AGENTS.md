@@ -16,3 +16,4 @@ Edit the owning rule files, then run `npm run semvariant -- generate` and `npm r
 - R0005: Use the repository-management skill for PRs, issue replies, and releases.
 - R0011: Never log user PII automatically.
 - R0013: Deploy productdoc's three parts separately; only the share worker needs a Cloudflare sign-in from the maintainer.
+- R0014: Make shared documents look and work like the same document opened locally, as far as the share site can.
