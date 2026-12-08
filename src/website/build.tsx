@@ -6,7 +6,7 @@ import { createInMemoryStyleApi, style } from "purse-styles";
 import { baseTextStyle } from "maui/src/tokens/text.ts";
 import { shadowVars } from "maui/src/tokens/shadow.ts";
 import { themeFoucScript } from "maui/src/theme/themeFoucScript.ts";
-import { Logo } from "../landing/Logo.tsx";
+import { Mark } from "./Mark.tsx";
 import {
   examplePrompt,
   markdownPath,
@@ -29,6 +29,14 @@ const initialStyle = style({
 });
 const initialStyles = createInMemoryStyleApi();
 initialStyles.addStyleElement(initialStyle);
+// The hero's copy waits at the start of its entrance until its fonts are in,
+// at most 2s, so it never animates in one font and swaps to another.
+const fontGate = `(function(){var d=document.documentElement;if(!document.fonts)return;d.dataset.fonts="loading";var done=function(){if(d.dataset.fonts==="ready")return;d.dataset.fontsAt=String(performance.now());d.dataset.fonts="ready"};Promise.all(["300 72px Newsreader","italic 300 72px Newsreader","400 20px 'Funnel Sans'"].map(function(f){return document.fonts.load(f)})).then(done,done);setTimeout(done,2000)})();`;
+const heroFonts = (await fs.readdir(path.join(out, "assets"))).filter((file) =>
+  /^(newsreader-latin-variable(-italic)?|funnel-sans-latin-variable)-[\w-]+\.woff2$/.test(
+    file,
+  ),
+);
 const template = (await fs.readFile(path.join(out, "website.html"), "utf8"))
   .replace(
     '<html lang="en">',
@@ -38,8 +46,24 @@ const template = (await fs.readFile(path.join(out, "website.html"), "utf8"))
     "<!--page-meta-->",
     `${renderToStaticMarkup(
       <>
-        <script dangerouslySetInnerHTML={{ __html: themeFoucScript }} />
+        {/* Maui's script sets the scale; the site itself is always dark. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `${themeFoucScript};document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";${fontGate}`,
+          }}
+        />
         <style>{initialStyles.styleRulesRef.current.join("")}</style>
+        {/* The hero's fonts start loading with the page, not after its CSS. */}
+        {heroFonts.map((file) => (
+          <link
+            key={file}
+            rel="preload"
+            href={`/assets/${file}`}
+            as="font"
+            type="font/woff2"
+            crossOrigin=""
+          />
+        ))}
       </>,
     )}<!--page-meta-->`,
   );
@@ -93,7 +117,7 @@ await fs.writeFile(
   path.join(out, "robots.txt"),
   `User-agent: *\nAllow: /\nDisallow: /g/\nDisallow: /pages/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: ClaudeBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /\n\nSitemap: ${origin}/sitemap.xml\n`,
 );
-const logo = renderToStaticMarkup(<Logo size={96} />).replace(
+const logo = renderToStaticMarkup(<Mark size={96} />).replace(
   "<svg ",
   '<svg xmlns="http://www.w3.org/2000/svg" ',
 );

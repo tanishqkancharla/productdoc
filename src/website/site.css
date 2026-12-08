@@ -1,28 +1,61 @@
+/* Brand type: Newsreader for the hero headline only, Funnel Sans for reading, Martian Mono for code. */
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  /* Cut to what the hero uses, so it loads fast: weight 300, sizes 36px up, Latin. */
+  font-weight: 300;
+  font-display: swap;
+  src: url("./fonts/newsreader-latin-variable.woff2") format("woff2");
+}
 @font-face {
   font-family: "Newsreader";
   font-style: italic;
-  font-weight: 400;
+  /* Weights 300 to 400, sizes 30px up, Latin. */
+  font-weight: 300 400;
   font-display: swap;
-  src: url("./fonts/newsreader-latin-400-italic.woff2") format("woff2");
+  src: url("./fonts/newsreader-latin-variable-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Funnel Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./fonts/funnel-sans-latin-variable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./fonts/martian-mono-latin-variable.woff2") format("woff2");
 }
 :root {
-  color-scheme: light dark;
-  --paper: #fcfcfc;
-  --ink: #202020;
-  --muted: #646464;
-  --line: #e8e8e8;
-  --green: #218358;
-  --red: #ce2c31;
-  --surface: #fff;
-  --green-wash: #00a4330b;
-  --red-wash: #ff3b3010;
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  /* The site is always the night palette, whatever the system theme. */
+  color-scheme: dark;
+  --paper: #030509;
+  --ink: #e6ebf3;
+  --muted: #9aa4b5;
+  --line: #151a25;
+  --green: #3dd68c;
+  --red: #ff9592;
+  --surface: #0a0e16;
+  --green-wash: #132d21;
+  --red-wash: #3b1219;
+  /* One color for each kind of document. */
+  --explain: #ff6bf8;
+  --plan: #22f0d0;
+  --review: #ff8a3d;
+  --explain-wash: #77367b;
+  --plan-wash: #137269;
+  --review-wash: #774426;
+  --head: "Newsreader", "Iowan Old Style", Georgia, serif;
+  /* Headlines are light; the size carries them. */
+  --head-weight: 300;
+  --body:
+    "Funnel Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --mono: "Martian Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--body);
   color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
@@ -36,6 +69,11 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+/* Above Maui's base styles, so the page uses the brand's paper and body font. */
+:root body {
+  font-family: var(--body);
+  background: var(--paper);
 }
 body {
   margin: 0;
@@ -103,14 +141,23 @@ button:focus-visible {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   text-decoration: none;
-  font-size: 14px;
+  /* The wordmark keeps the system sans it has always had. */
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  /* 17px is the wordmark's base size; the mark and gap scale with it. */
+  font-size: 17px;
   font-weight: 600;
+  gap: 0.36em;
 }
 .brand svg {
-  width: 24px;
-  height: 24px;
+  width: 1.7em;
+  height: 1.7em;
 }
 .nav-links {
   display: flex;
@@ -121,183 +168,141 @@ button:focus-visible {
 .nav-links a {
   text-decoration: none;
 }
+/* The castle paints itself in behind the copy, then fades into the page below. */
 .hero {
+  /* Tuned with ?dial (dial.ts). */
+  --hero-x: 0px;
+  --hero-top: 132px;
+  --head-size: 72px;
+  --intro-size: 21px;
+  --intro-gap: 28px;
+  --prompt-gap: 38px;
+  --prompt-width: 500px;
+  --enter-start: 0.2s;
+  /* The painting starts with the copy and lasts this long. */
+  --paint-length: 2.8s;
+  --enter-stagger: 0.12s;
+  --enter-duration: 0.9s;
+  --enter-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --enter-rise: 16px;
+  --enter-blur: 8px;
+  --glass-frost: 14;
+  --glass-bend: 28;
+  --glass-depth: 14;
+  --glass-rim: 0.28;
+  --glass-fringe: 0.08;
+  --glass-tint: 0.04;
+  --glass-radius: 10;
+  /* How dark the night is over the painting behind the copy, 0 to 1. */
+  --veil-side: 0.8;
   position: relative;
-  /* Above the demo's glow, which rises behind it. */
   z-index: 1;
   overflow: hidden;
-  text-align: center;
+  /* Tall enough for the painting to sink into the night over 70% of the screen. */
+  min-height: max(640px, 100svh);
+  color: var(--ink);
+  background: var(--paper);
 }
-.demo-stage {
-  display: flow-root;
-  position: relative;
-  isolation: isolate;
-  overflow-x: clip;
-  scroll-margin-top: 80px;
+#hero-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--paper);
 }
-#demo-mesh,
-#footer-mesh {
+/* Without scripts or WebGL, show the painting still. */
+#hero-art.still {
+  background: url("./castle.jpg") 90% 50% / cover;
+}
+@media (scripting: none) {
+  #hero-art {
+    background: url("./castle.jpg") 90% 50% / cover;
+  }
+}
+.hero-veil {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  background:
+    /*
+     * The painting sinks into the night over the bottom 70% of the screen:
+     * it stays rich for a long way, darkens faster near the end, and only
+     * the last stretch is the page itself.
+     */
+    linear-gradient(
+      to top,
+      var(--paper) 0,
+      color-mix(in oklch, var(--paper) 96%, transparent) 8svh,
+      color-mix(in oklch, var(--paper) 86%, transparent) 18svh,
+      color-mix(in oklch, var(--paper) 68%, transparent) 30svh,
+      color-mix(in oklch, var(--paper) 46%, transparent) 43svh,
+      color-mix(in oklch, var(--paper) 24%, transparent) 56svh,
+      color-mix(in oklch, var(--paper) 8%, transparent) 65svh,
+      transparent 70svh
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(
+        in oklch,
+        var(--paper) calc(var(--veil-side) * 92%),
+        transparent
+      ),
+      color-mix(
+          in oklch,
+          var(--paper) calc(var(--veil-side) * 70%),
+          transparent
+        )
+        34%,
+      transparent 62%
+    );
 }
-/*
- * The server-rendered mesh is the first frame. Each soft blob drifts, sways,
- * and breathes on its own slow clock, so the field undulates without ever
- * leaving that composition.
- */
-@media (prefers-reduced-motion: no-preference) {
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div {
-    --dx: 60px;
-    --dy: 50px;
-    --turn: 0deg;
-    --grow: 1.1;
-    --drift: 9.1s;
-    --sway: 10.9s;
-    --breathe: 12.7s;
-    animation:
-      mesh-drift var(--drift) ease-in-out infinite alternate,
-      mesh-sway var(--sway) ease-in-out infinite alternate,
-      mesh-breathe var(--breathe) ease-in-out infinite alternate;
-  }
-  /* The tiled grain slides one tile per loop, so it never shows a seam or edge. */
-  :is(#demo-mesh, #footer-mesh) > div:last-child {
-    animation: mesh-grain 90s linear infinite;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(1) {
-    --dx: 150px;
-    --dy: -110px;
-    --turn: 14deg;
-    --grow: 1.16;
-    --drift: 8.2s;
-    --sway: 10s;
-    --breathe: 11.8s;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(2) {
-    --dx: -140px;
-    --dy: 110px;
-    --turn: -12deg;
-    --grow: 0.86;
-    --drift: 10s;
-    --sway: 7.3s;
-    --breathe: 10.9s;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(3) {
-    --dx: 120px;
-    --dy: 100px;
-    --turn: -15deg;
-    --grow: 1.18;
-    --drift: 10.9s;
-    --sway: 9.1s;
-    --breathe: 12.7s;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(4) {
-    --dx: -150px;
-    --dy: -90px;
-    --turn: 16deg;
-    --grow: 0.85;
-    --drift: 9.1s;
-    --sway: 11.8s;
-    --breathe: 10s;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(5) {
-    --dx: 120px;
-    --dy: 100px;
-    --grow: 1.2;
-    --drift: 10s;
-    --sway: 8.2s;
-    --breathe: 9.1s;
-  }
-  :is(#demo-mesh, #footer-mesh) > div:first-of-type > div:nth-child(6) {
-    --dx: -110px;
-    --dy: -110px;
-    --grow: 0.84;
-    --drift: 7.3s;
-    --sway: 9.1s;
-    --breathe: 11.8s;
-  }
-}
-/* Every motion starts at the rendered still: blobs keep their own centering. */
-@keyframes mesh-drift {
-  to {
-    translate: calc(-50% + var(--dx)) -50%;
-  }
-}
-@keyframes mesh-sway {
-  to {
-    transform: translateY(var(--dy)) rotate(var(--turn));
-  }
-}
-@keyframes mesh-breathe {
-  to {
-    scale: var(--grow);
-  }
-}
-/* One 220px tile of the grain in Mesh.tsx. */
-@keyframes mesh-grain {
-  to {
-    background-position: 220px 220px;
-  }
-}
-.demo-glow {
+/* Fine grain over the paint. */
+.hero-veil::after {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-#demo-mesh {
-  position: sticky;
-  inset: auto;
+  opacity: 0.14;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .hero-content {
   position: relative;
   max-width: 1180px;
   margin: auto;
-  padding: 112px 24px 24px;
+  padding: var(--hero-top) 56px 120px calc(56px + var(--hero-x));
+}
+.hero-intro {
+  max-width: 600px;
 }
 .hero h1 {
-  max-width: 960px;
-  margin: 0 auto;
-  font-size: clamp(38px, 6vw, 64px);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  font-weight: 650;
-  text-wrap: pretty;
+  margin: 0;
+  font-family: var(--head);
+  font-size: var(--head-size);
+  line-height: 0.96;
+  letter-spacing: -0.015em;
+  font-weight: var(--head-weight);
+  text-wrap: balance;
 }
-.hero h1 strong {
-  font-weight: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--green);
-  text-decoration-thickness: 0.045em;
-  text-underline-offset: 0.08em;
-  text-decoration-skip-ink: auto;
-}
-.hero-intro h1 + p {
-  margin-top: 36px;
+.hero h1 em {
+  font-weight: var(--head-weight);
 }
 .hero-intro p {
-  max-width: 1000px;
-  margin: 12px auto 0;
+  max-width: 560px;
+  margin: var(--intro-gap) 0 0;
   color: var(--muted);
-  font-size: clamp(17px, 2vw, 20px);
+  font-size: var(--intro-size);
   line-height: 1.5;
-  text-wrap: pretty;
-  mix-blend-mode: multiply;
-  opacity: 1;
-}
-@supports (mix-blend-mode: plus-darker) {
-  .hero-intro p {
-    mix-blend-mode: plus-darker;
-    opacity: 0.8;
-  }
-}
-:root[data-theme="dark"] .hero-intro p {
+  text-wrap: balance;
   mix-blend-mode: plus-lighter;
-  opacity: 0.8;
 }
+/* About as wide as the headline's first line, so the prompt reads as part of the copy. */
 .prompt {
-  max-width: 80ch;
-  margin: 24px auto 0;
+  max-width: var(--prompt-width);
+  margin: var(--prompt-gap) 0 0;
+}
+#prompt-snippet > div {
+  align-items: flex-start;
 }
 #prompt-snippet figure,
 .prompt-fallback {
@@ -306,57 +311,17 @@ button:focus-visible {
 .prompt-fallback {
   width: fit-content;
   max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
   padding: 12px 100px 12px 12px;
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 12px;
   background: var(--surface);
-  font:
-    12px/1.6 ui-monospace,
-    "SFMono-Regular",
-    Consolas,
-    monospace;
+  font: 12px/1.6 var(--mono);
 }
 :root[data-scale="large"] .prompt-fallback {
   font-size: 15px;
-}
-.demo-caption {
-  margin: 32px 24px 0;
-  text-align: center;
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 20px;
-  color: var(--muted);
-}
-#reader-demo {
-  display: flow-root;
-  min-height: calc(100svh - 52px);
-}
-.demo-placeholder {
-  width: min(1000px, calc(100% - 32px));
-  height: calc(100svh - 92px);
-  margin: 20px auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.browser-bar {
-  height: 38px;
-  padding: 10px;
-  background: var(--paper);
-  color: var(--muted);
-  font-size: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.browser-bar span {
-  margin-left: 18%;
-}
-.demo-fallback {
-  padding: 48px;
 }
 .document-layout {
   display: grid;
@@ -411,15 +376,15 @@ button:focus-visible {
 .prose h1 {
   font-size: clamp(32px, 4vw, 42px);
   letter-spacing: -0.035em;
-  line-height: 1.12;
-  font-weight: 650;
+  line-height: 1.05;
+  font-weight: 600;
   margin: 0 0 26px;
   text-wrap: pretty;
 }
 .prose h2 {
   font-size: 24px;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   font-weight: 600;
   margin: 38px 0 14px;
 }
@@ -446,47 +411,70 @@ button:focus-visible {
   overflow-wrap: anywhere;
 }
 .prose code {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--mono);
 }
+/* Links sit in the empty night sky of a painting that fills the bottom. */
 .footer {
   position: relative;
-  overflow: hidden;
-  margin: 24px auto 0;
-  padding: 130px 24px;
-  text-align: center;
+  margin-top: 24px;
+  /* More night above the links. */
+  padding: 200px max(24px, calc((100vw - 1132px) / 2)) 0;
+  font-size: 13px;
 }
-.footer > :not(#footer-mesh) {
+.footer-top {
   position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 160px);
+  grid-template-rows: repeat(4, auto);
+  row-gap: 20px;
+  align-items: center;
 }
-.footer .brand {
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+.footer-about,
+.footer-links div {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  align-items: center;
 }
-.footer .brand svg {
-  width: 32px;
-  height: 32px;
+.footer-links {
+  display: contents;
 }
-.footer p {
-  margin: 12px auto 24px;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.1;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  text-wrap: pretty;
+.footer-about p,
+.footer-about small {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
 }
-.footer > div:not(#footer-mesh) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
+.footer-about small {
   font-size: 12px;
-  margin: 26px 0;
-  color: var(--muted);
+  color: color-mix(in oklch, var(--muted) 70%, transparent);
 }
-.footer small {
+.footer-links h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.footer-links a {
   color: var(--muted);
-  font-size: 11px;
+  text-decoration: none;
+}
+.footer-links a:hover {
+  color: var(--ink);
+}
+/* Full bleed; the painting's dark top melts into the page. */
+.footer-scene {
+  margin: 0 calc(-1 * max(24px, calc((100vw - 1132px) / 2)));
+  aspect-ratio: 1440 / 501;
+  /* Cover-fit; between phone and desktop widths, keep the boat and castle. */
+  background: 71% bottom / cover no-repeat;
+  background-image: image-set(
+    url("./footer/boat-1x.webp") 1x,
+    url("./footer/boat-2x.webp") 2x
+  );
+  mask: linear-gradient(transparent, black 30%);
+  /* The links sit low enough to overlap the painting's dark top. */
+  margin-top: -112px;
 }
 figcaption {
   font-size: 12px;
@@ -514,34 +502,6 @@ figcaption {
   display: block;
   background: var(--red-wash);
 }
-:root[data-theme="dark"] {
-  --paper: #111;
-  --ink: #eee;
-  --muted: #b4b4b4;
-  --line: #292929;
-  --green: #3dd68c;
-  --red: #ff9592;
-  --surface: #191919;
-  --green-wash: #132d21;
-  --red-wash: #3b1219;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --paper: #111;
-    --ink: #eee;
-    --muted: #b4b4b4;
-    --line: #292929;
-    --green: #3dd68c;
-    --red: #ff9592;
-    --surface: #191919;
-    --green-wash: #132d21;
-    --red-wash: #3b1219;
-  }
-  :root:not([data-theme]) .hero-intro p {
-    mix-blend-mode: plus-lighter;
-    opacity: 0.8;
-  }
-}
 @media (max-width: 720px) {
   .nav {
     padding-inline: 20px;
@@ -550,8 +510,35 @@ figcaption {
     gap: 16px;
     font-size: 12px;
   }
+  .hero {
+    min-height: 0;
+  }
+  /* The castle sits above the copy, which reads on the night below it. */
   .hero-content {
-    padding: 96px 20px 24px;
+    padding: 300px 20px 48px;
+  }
+  .hero h1 {
+    font-size: 44px;
+  }
+  .hero-intro p {
+    font-size: 17px;
+  }
+  /* The painting fills only the top, so the castle stays clear of the copy. */
+  #hero-art {
+    height: 400px;
+  }
+  /* The same slow sink into the night, over the painting's lower 70%. */
+  .hero-veil {
+    background:
+      linear-gradient(to top, var(--paper), transparent 12%),
+      linear-gradient(
+        transparent 120px,
+        color-mix(in oklch, var(--paper) 10%, transparent) 170px,
+        color-mix(in oklch, var(--paper) 32%, transparent) 230px,
+        color-mix(in oklch, var(--paper) 62%, transparent) 290px,
+        color-mix(in oklch, var(--paper) 88%, transparent) 350px,
+        var(--paper) 400px
+      );
   }
   .document-layout {
     display: block;
@@ -562,6 +549,78 @@ figcaption {
     display: none;
   }
   .footer {
-    padding: 100px 20px;
+    padding: 96px 20px 0;
+  }
+  .footer-top {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 16px;
+  }
+  .footer-about {
+    grid-column: 1 / -1;
+    margin-bottom: 28px;
+  }
+  /* A tighter crop of the same painting, so the boat and castle stay big. */
+  .footer-scene {
+    margin-inline: -20px;
+    aspect-ratio: 1200 / 686;
+    background-image: url("./footer/boat-phone.webp");
+  }
+}
+/* The prompt sits on glass that the painting's shader draws behind it (castle.ts). */
+.prompt-glass {
+  width: fit-content;
+  max-width: 100%;
+  /* Concentric with the copy button: its 4px radius plus the 6px it sits in. */
+  border-radius: calc(var(--glass-radius) * 1px);
+  background: rgb(255 255 255 / var(--glass-tint));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+#prompt-snippet .prompt-glass figure {
+  border-radius: calc(var(--glass-radius) * 1px);
+  background: transparent;
+  box-shadow: none;
+}
+/*
+ * The hero's copy arrives in turn while the sky paints: the headline, its
+ * italic second line, the intro, then the prompt on its glass. Each rises a
+ * little and comes into focus.
+ */
+@keyframes hero-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--enter-rise);
+    filter: blur(var(--enter-blur));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1,
+  .hero h1 em,
+  .hero-intro p,
+  .hero .prompt {
+    animation: hero-enter var(--enter-duration) var(--enter-ease) both;
+    animation-delay: calc(
+      var(--enter-start) + var(--enter-step) * var(--enter-stagger)
+    );
+  }
+  :root[data-fonts="loading"]
+    :is(.hero h1, .hero h1 em, .hero-intro p, .hero .prompt) {
+    animation-play-state: paused;
+  }
+  .hero h1 {
+    --enter-step: 0;
+  }
+  /* Its own line, so it can rise on its own; "at" stays on the first. */
+  .hero h1 {
+    text-wrap: wrap;
+  }
+  .hero h1 em {
+    display: inline-block;
+    --enter-step: 1;
+  }
+  .hero-intro p {
+    --enter-step: 2;
+  }
+  .hero .prompt {
+    --enter-step: 3;
   }
 }

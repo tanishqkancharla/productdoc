@@ -396,13 +396,6 @@ export function ShareForm(props: {
         {phase.name === "failed" && phase.prompt !== undefined && (
           <AgentPrompt prompt={phase.prompt} />
         )}
-        {shared !== undefined && phase.name === "idle" && (
-          <Text size="xs" color="lowContrast" role="status">
-            {shared.unpublished > 0
-              ? `Shared · ${plural(shared.unpublished, "edit", "edits")} not published yet`
-              : `Shared · up to date · published ${shared.updated}`}
-          </Text>
-        )}
       </div>
       <div className={footer}>
         <Button isDisabled={shared === undefined} onPress={() => void copy()}>
@@ -494,7 +487,7 @@ function BrowserFrame(props: {
 const styles = {
   card: style(radius.lg, {
     border: `1px solid ${borderColor.outline}`,
-    backgroundColor: backgroundColor.element,
+    backgroundColor: colors.gray[2],
     display: "flex",
     flexDirection: "column",
     width: 440,
@@ -510,8 +503,16 @@ const styles = {
     height: "auto",
     minHeight: 52,
     justifyContent: "start",
-    "& > svg:first-child": { alignSelf: "start", marginTop: 1 },
-    "& > svg:last-child": { marginLeft: "auto" },
+    // Button sizes its content span to the content; the picker's fills the button,
+    // so the chevron sits at the right edge.
+    "& > span": { width: "100% !important" },
+    "& [data-button-content]": { width: "100%" },
+    // The icon lines up with the option's title, not the middle of both lines.
+    "& [data-button-content] > svg:first-child": {
+      alignSelf: "start",
+      marginTop: 1,
+    },
+    "& [data-button-content] > svg:last-child": { marginLeft: "auto" },
   }),
   row: style(flex({ alignItems: "start", gap: 3 }), {
     "& > :first-child": { flex: 1, minWidth: 0 },

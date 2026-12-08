@@ -72,6 +72,7 @@ export function gistAppConfig(): UserConfig {
           website: path.join(gistRoot, "website.html"),
           shared: path.join(gistRoot, "shared.html"),
           device: path.join(gistRoot, "device.html"),
+          previews: path.join(gistRoot, "previews.html"),
         },
       },
       outDir: path.join(packageRoot, "dist"),

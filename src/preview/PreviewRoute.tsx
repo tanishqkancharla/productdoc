@@ -254,7 +254,7 @@ function StoryPreviews({
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      // A viewer on the page's own origin, such as `serve` hosting a preview build, can already script it.
+      // A viewer on the page's own origin, such as `serve` hosting a preview build or productdoc.dev's homepage, can already script it.
       if (
         event.source !== window.parent ||
         !(

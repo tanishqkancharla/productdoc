@@ -59,7 +59,8 @@
     "cloud:dev": "npm run build:gist && alchemy dev",
     "cloud:deploy": "npm run build:gist && alchemy deploy --stage prod",
     "cloud:publishers": "node --import tsx src/cloud/publishers.ts",
-    "cloud:takedown": "node --import tsx src/cloud/takedown.ts"
+    "cloud:takedown": "node --import tsx src/cloud/takedown.ts",
+    "prepare": "patch-package"
   },
   "dependencies": {
     "@pierre/diffs": "1.6.1",
@@ -79,12 +80,14 @@
     "@vitejs/plugin-react": "^6.1.1",
     "alchemy": "^2.0.0-beta.87",
     "better-auth": "1.7",
+    "dialkit": "^2.3.0",
     "effect": "^4.1.4",
     "elkjs": "^0.11.1",
     "maui": "npm:@tanishqkancharla/maui@^0.0.81",
     "motion": "^13.4.0",
     "oxfmt": "^0.65.0",
     "oxlint": "^1.80.0",
+    "patch-package": "^8.0.1",
     "purse-styles": "^0.2.3",
     "react": "^19.2.8",
     "react-aria-components": "^1.22.1",

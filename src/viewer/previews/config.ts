@@ -7,7 +7,7 @@ export type { ConfigLoad };
 export type PreviewsSource = {
   load: () => Promise<ConfigLoad>;
   deployment?: DeploymentTarget;
-  /** A preview page this viewer already knows, such as a shared document's hosted preview build. */
+  /** A preview page this viewer already knows, such as a shared document's hosted preview build or productdoc.dev's homepage examples. */
   page?: string;
 };
 

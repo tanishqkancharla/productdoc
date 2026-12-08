@@ -20,11 +20,11 @@ export const releaseStatus =
 export const pages: Page[] = [
   {
     path: "/",
-    title: "Build software at the product level.",
+    title: "Build software at the product level",
     description:
       "Productdoc helps you plan and build software by creating interactive, visual documents.",
     label: "A shared understanding, before another line of code",
-    body: `# Build software at **the product level**.
+    body: `# Build software at *the product level*
 
 Productdoc helps you plan and build software by creating interactive, visual documents.
 `,

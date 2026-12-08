@@ -5,10 +5,12 @@ import { pathToFileURL } from "node:url";
 import { respondPage } from "./respond.ts";
 
 const types: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml",
@@ -35,7 +37,7 @@ export function createWebsiteServer(out = path.resolve("dist")) {
       // Serve only generated public assets; /pages contains internal representations.
       if (
         /^\/assets\/[\w.-]+$/.test(pathname) ||
-        /^\/(?:productdoc-logo\.svg|productdoc-social\.(?:svg|png)|og\.png)$/.test(
+        /^\/(?:previews\.html|productdoc-logo\.svg|productdoc-social\.(?:svg|jpg)|og\.png)$/.test(
           pathname,
         )
       ) {

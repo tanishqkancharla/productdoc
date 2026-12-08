@@ -1,33 +1,21 @@
 import { createRoot } from "react-dom/client";
-import { createPortal } from "react-dom";
-import { useLayoutEffect } from "react";
-import { MauiProvider, P, flex } from "maui";
+import { createPortal, flushSync } from "react-dom";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { MauiProvider, flex, themeStorageKey } from "maui";
 import { useStyles } from "purse-styles";
-import { fetchGitHubChanges } from "../github/fetchRepo.ts";
-import { HostFilesContext } from "../host/files.ts";
-import {
-  SESSION_STORE_REV,
-  sessionStoreChanges,
-  sessionStoreFiles,
-} from "../host/sessionStorePr.ts";
 import { promptCode } from "../landing/Mesh.tsx";
-import { ScrollDemo } from "../landing/ScrollDemo.tsx";
-import { useDemo } from "../landing/shared.tsx";
-import {
-  ChangesLoaderContext,
-  type ChangesLoader,
-} from "../viewer/changesSource.ts";
-import { CommentsContext, useCommentStore } from "../viewer/comments.ts";
-import { ViewerModeContext } from "../viewer/viewerMode.ts";
 import { CodeBlock } from "../viewer/CodeBlock.tsx";
-import { examplePrompt, skill } from "./content.ts";
+import { examplePrompt } from "./content.ts";
+import {
+  CommentMock,
+  DiagramsMock,
+  DocMock,
+  PagesMock,
+  ShareMock,
+} from "./mocks.tsx";
 import "../viewer/styles.css";
 
-const loadChanges: ChangesLoader = (rev) =>
-  rev === SESSION_STORE_REV
-    ? Promise.resolve(sessionStoreChanges)
-    : fetchGitHubChanges({ owner: "tanishqkancharla", repo: "diffmap" }, rev);
-
+// The prompt sits on glass that castle.ts draws into the painting behind it.
 function Prompt({ onReady }: { onReady: () => void }) {
   const className = useStyles(
     promptCode,
@@ -35,62 +23,97 @@ function Prompt({ onReady }: { onReady: () => void }) {
   );
   useLayoutEffect(onReady, [onReady]);
   return (
-    <div className={className}>
-      <CodeBlock
-        lang="text"
-        source={examplePrompt}
-        highlights={[]}
-        notes={[]}
-        title={undefined}
-      />
+    <div className="prompt-glass">
+      <div className={className}>
+        <CodeBlock
+          lang="text"
+          source={examplePrompt}
+          highlights={[]}
+          notes={[]}
+          title={undefined}
+          copyColor="purple"
+        />
+      </div>
     </div>
   );
 }
 
-function Demo({ onReady }: { onReady: () => void }) {
-  const document = useDemo();
-  const comments = useCommentStore("productdoc-comments:landing");
-  useLayoutEffect(() => {
-    if (document !== undefined) onReady();
-  }, [document, onReady]);
-  if (document === undefined) return;
-  if (document instanceof Error)
-    return (
-      <P>
-        The interactive demo could not load.{" "}
-        <a href={skill}>Read the skill on GitHub.</a>
-      </P>
+const mocks = {
+  doc: DocMock,
+  pages: PagesMock,
+  diagrams: DiagramsMock,
+  comment: CommentMock,
+  share: ShareMock,
+};
+
+/**
+ * Draws a mock once its slot is about a screen away. The mocks sit below the
+ * hero, and their Mermaid layouts cost hundreds of milliseconds, so drawing
+ * them at load would hold up the prompt and its highlighter.
+ */
+function NearMock(props: { slot: HTMLElement }) {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setNear(true);
+        observer.disconnect();
+      },
+      { rootMargin: "100% 0px" },
     );
-  return (
-    <ViewerModeContext.Provider value="host">
-      <CommentsContext.Provider value={comments}>
-        <HostFilesContext.Provider value={sessionStoreFiles}>
-          <ChangesLoaderContext.Provider value={loadChanges}>
-            <ScrollDemo document={document} />
-          </ChangesLoaderContext.Provider>
-        </HostFilesContext.Provider>
-      </CommentsContext.Provider>
-    </ViewerModeContext.Provider>
-  );
+    observer.observe(props.slot);
+    return () => observer.disconnect();
+  }, [props.slot]);
+  // A card shows its picture finished; pointing at it plays the picture again.
+  const [play, setPlay] = useState(0);
+  useEffect(() => {
+    const card = props.slot.closest(".feature");
+    const replay = () => setPlay((count) => count + 1);
+    card?.addEventListener("pointerenter", replay);
+    // Without hover, a card plays each time most of it scrolls into view.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) replay();
+      },
+      { threshold: 0.7 },
+    );
+    if (card && matchMedia("(hover: none)").matches) observer.observe(card);
+    return () => {
+      card?.removeEventListener("pointerenter", replay);
+      observer.disconnect();
+    };
+  }, [props.slot]);
+  const Mock: (props: { play: number }) => ReactNode =
+    mocks[props.slot.dataset.mock as keyof typeof mocks];
+  return near ? createPortal(<Mock play={play} />, props.slot) : undefined;
 }
 
-// The artwork is already in the initial HTML; enhance only the reader/prompt.
-export function mountDemo(root: HTMLElement) {
-  const prompt = document.getElementById("prompt-snippet");
-  const promptFallback = prompt?.firstElementChild;
-  const showPrompt = () => promptFallback?.remove();
-  const fallback = root.firstElementChild;
+/**
+ * Replaces the server-rendered prompt with Maui's code block and its copy
+ * button, and fills the homepage's UI mocks.
+ */
+export function mountPrompt(prompt: HTMLElement) {
+  const fallback = prompt.firstElementChild;
   const enhanced = document.createElement("div");
-  enhanced.hidden = true;
-  root.append(enhanced);
-  const showDemo = () => {
-    fallback?.remove();
-    enhanced.hidden = false;
-  };
-  createRoot(enhanced).render(
-    <MauiProvider>
-      {prompt && createPortal(<Prompt onReady={showPrompt} />, prompt)}
-      <Demo onReady={showDemo} />
-    </MauiProvider>,
+  prompt.append(enhanced);
+  const slots = [...document.querySelectorAll<HTMLElement>("[data-mock]")];
+  // The site is always dark. Maui's provider reads its theme from storage when
+  // it mounts, so hand it "dark" for that one render, then put back the
+  // reader's own choice, which documents on this origin still follow.
+  const stored = localStorage.getItem(themeStorageKey);
+  localStorage.setItem(themeStorageKey, "dark");
+  const root = createRoot(enhanced);
+  flushSync(() =>
+    root.render(
+      <MauiProvider>
+        <Prompt onReady={() => fallback?.remove()} />
+        {slots.map((slot) => (
+          <NearMock key={slot.dataset.mock} slot={slot} />
+        ))}
+      </MauiProvider>,
+    ),
   );
+  if (stored === null) localStorage.removeItem(themeStorageKey);
+  else localStorage.setItem(themeStorageKey, stored);
 }

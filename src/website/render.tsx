@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderToHtml } from "md4x/napi";
 import { renderMermaidSVG } from "beautiful-mermaid";
-import { Logo } from "../landing/Logo.tsx";
-import { Mesh, headerBlobs, footerBlobs } from "../landing/Mesh.tsx";
+import { Mark } from "./Mark.tsx";
+import { HomeSections } from "./sections.tsx";
 import {
   examplePrompt,
   markdownPath,
@@ -12,14 +12,6 @@ import {
   skill,
   type Page,
 } from "./content.ts";
-
-// The demo's glow rises above it into the hero, then fades out evenly around
-// the top of the reader instead of stopping at a flat edge.
-const DEMO_LIFT = 300;
-const demoBlobs = headerBlobs.map((blob) => ({
-  ...blob,
-  y: blob.y + DEMO_LIFT,
-}));
 
 function Markdown({ source }: { source: string }) {
   return (
@@ -80,6 +72,8 @@ function Home({ page }: { page: Page }) {
   return (
     <>
       <header className="hero">
+        <canvas id="hero-art" aria-hidden />
+        <div className="hero-veil" aria-hidden />
         <div className="hero-content">
           <div className="hero-intro">
             <Markdown source={page.body} />
@@ -91,41 +85,8 @@ function Home({ page }: { page: Page }) {
           </div>
         </div>
       </header>
-      <div className="demo-stage">
-        <div className="demo-glow" aria-hidden>
-          {/* Sticks when the reader does and ends at the screen's bottom edge,
-              so the glow stays put while the document scrolls, then leaves with it. */}
-          <div
-            id="demo-mesh"
-            style={{
-              top: -DEMO_LIFT,
-              marginTop: -DEMO_LIFT,
-              height: `calc(${DEMO_LIFT}px + 100svh)`,
-            }}
-          >
-            <Mesh
-              blobs={demoBlobs}
-              edge="top"
-              mask={`radial-gradient(ellipse 80% 420px at 50% ${DEMO_LIFT + 190}px, black 25%, 60%, transparent)`}
-            />
-          </div>
-        </div>
-        <p className="demo-caption">
-          <em>Preview an example document</em>
-        </p>
-        <div id="reader-demo">
-          <div className="demo-placeholder">
-            <div className="browser-bar">
-              ○ ○ ○ <span>Interactive reader demo</span>
-            </div>
-            <div className="demo-fallback">
-              <h2>Reasoning first. Code in context.</h2>
-              <p>A document you can read, explore, and comment on.</p>
-              <a href={skill}>Read the skill on GitHub →</a>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className="aurora" aria-hidden />
+      <HomeSections />
     </>
   );
 }
@@ -139,7 +100,7 @@ function Site({ page }: { page: Page }) {
       </a>
       <nav className="nav" aria-label="Main navigation">
         <a className="brand" href="/">
-          <Logo size={28} />
+          <Mark size={28} />
           productdoc
         </a>
         <div className="nav-links">
@@ -194,27 +155,36 @@ function Site({ page }: { page: Page }) {
         )}
       </main>
       <footer className="footer">
-        <div id="footer-mesh" aria-hidden>
-          <Mesh
-            blobs={footerBlobs}
-            edge="bottom"
-            mask="linear-gradient(to top, black, black 12%, transparent 90%)"
-            lamp
-          />
+        <div className="footer-top">
+          <div className="footer-about">
+            <a className="brand" href="/">
+              <Mark size={28} />
+              productdoc
+            </a>
+            <p>Build software at the product level.</p>
+            <small>Open source · MIT</small>
+            <small>© 2026 Productdoc</small>
+          </div>
+          <nav className="footer-links" aria-label="Footer">
+            <div>
+              <h2>Product</h2>
+              <a href={skill}>Docs</a>
+              <a href="/llms.txt">For agents</a>
+              <a href={markdownPath(page.path)}>Markdown</a>
+            </div>
+            <div>
+              <h2>Project</h2>
+              <a href={repository}>GitHub</a>
+              <a href={`${repository}/issues`}>Support</a>
+              <a href="/docs/migration">From Diffmap</a>
+            </div>
+            <div>
+              <h2>Legal</h2>
+              <a href="/privacy">Privacy</a>
+            </div>
+          </nav>
         </div>
-        <a className="brand" href="/">
-          <Logo size={28} />
-          productdoc
-        </a>
-        <p>Build software at the product level.</p>
-        <div>
-          <a href="/privacy">Privacy</a>
-          <a href="/docs/migration">From Diffmap</a>
-          <a href={`${repository}/issues`}>Support</a>
-          <a href="/llms.txt">For agents</a>
-          <a href={markdownPath(page.path)}>Markdown</a>
-        </div>
-        <small>Open source · MIT</small>
+        <div className="footer-scene" aria-hidden />
       </footer>
     </>
   );
@@ -241,12 +211,12 @@ export function renderPage(page: Page, template: string) {
       <meta property="og:description" content={page.description} />
       <meta property="og:url" content={canonical} />
       <meta property="og:type" content="website" />
-      <meta property="og:image" content={`${origin}/productdoc-social.png`} />
+      <meta property="og:image" content={`${origin}/productdoc-social.jpg`} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta
         property="og:image:alt"
-        content="Productdoc — Build software at the product level. Explain, plan, review."
+        content="Productdoc: Build software at the product level, over an oil painting of a castle at night."
       />
       <meta name="twitter:card" content="summary_large_image" />
     </>,

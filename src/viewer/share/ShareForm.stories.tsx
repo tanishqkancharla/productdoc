@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { DemoThumbnail, DialogStage } from "./demoDocument.tsx";
 import { ShareButton } from "./ShareButton.tsx";
 import { ShareForm, type Account, type ShareApi } from "./ShareForm.tsx";
@@ -177,7 +177,12 @@ export const Shared: Story = {
   loaders: [() => server.finishUpload({ link })],
   play: async ({ canvasElement }) => {
     const canvas = dialog(canvasElement);
-    await canvas.findByText(/^Shared · /);
+    // Copy link wakes up once the document has a link.
+    await waitFor(async () =>
+      expect(
+        await canvas.findByRole("button", { name: "Copy link" }),
+      ).toBeEnabled(),
+    );
   },
 };
 
@@ -252,7 +257,7 @@ export const Published: Story = {
   loaders: [() => server.finishUpload({ link })],
   play: async ({ canvasElement }) => {
     const canvas = dialog(canvasElement);
-    await canvas.findByText(/^Shared · up to date/);
+    await canvas.findByRole("button", { name: "Done" });
   },
 };
 

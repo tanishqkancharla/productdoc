@@ -1067,8 +1067,19 @@ function trimmedRoute(
   return [{ x: start!.x, y: bottom }, ...route.slice(1)];
 }
 
+/**
+ * An element's size in layout pixels. Its on-screen box is exact but includes
+ * transforms, so while an ancestor is scaled or tilted, such as a document
+ * still growing in on the homepage, the whole-pixel layout size stands in.
+ */
 function sizeOf(element: Element) {
   const rect = element.getBoundingClientRect();
+  const { offsetWidth, offsetHeight } = element as HTMLElement;
+  if (
+    Math.abs(rect.width - offsetWidth) > 1 ||
+    Math.abs(rect.height - offsetHeight) > 1
+  )
+    return { width: offsetWidth + 1, height: offsetHeight + 1 };
   return { width: Math.ceil(rect.width), height: Math.ceil(rect.height) };
 }
 

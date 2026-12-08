@@ -1,0 +1,17 @@
+diff --git a/node_modules/maui/dist/components/Button.js b/node_modules/maui/dist/components/Button.js
+index f0ad568..57487a3 100644
+--- a/node_modules/maui/dist/components/Button.js
++++ b/node_modules/maui/dist/components/Button.js
+@@ -278,7 +278,11 @@ function ButtonContentLayer({ children, onResize, transition, }) {
+         const node = ref.current;
+         if (!node || !isPresent)
+             return;
+-        const measure = () => onResize(node.getBoundingClientRect().width);
++        // The on-screen box includes ancestors' transforms; use the layout width then.
++        const measure = () => {
++            const width = node.getBoundingClientRect().width;
++            onResize(Math.abs(width - node.offsetWidth) > 1 ? node.offsetWidth + 1 : width);
++        };
+         measure();
+         const observer = new ResizeObserver(measure);
+         observer.observe(node);
