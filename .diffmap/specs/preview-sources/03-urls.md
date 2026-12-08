@@ -1,6 +1,6 @@
 # URLs
 
-Built, not released yet: the running dev app and other sites, in a fixed window. Sizes such as `375x800`, the framing check for other sites, and snapshots on shared links are still proposed. Sometimes the app is already running, and the best preview is the real page with real data. Write its URL:
+Built, not released yet: the running dev app and other sites, in a fixed window. Sizes such as `375x800` and the framing check for other sites are still proposed. Sometimes the app is already running, and the best preview is the real page with real data. Write its URL:
 
 ````text
 ```preview [Settings]
@@ -47,4 +47,16 @@ Someone else's site shows in a fixed-size window, scaled to fit, that you scroll
 
 ## On shared links
 
-A shared link can't reach anyone's `localhost`. For those blocks, `share` takes a screenshot of each page and the shared doc shows it, marked as a snapshot with the time it was taken.
+A shared link can't reach anyone's `localhost`, so `share` stops on a dev app's URL and asks the agent to replace it first. The agent picks from what the repo has:
+
+1. **A hosted preview of the app**, such as the branch's preview deployment, with the same path. It shows the real app, so it's the better choice when the repo deploys previews and the page loads there without signing in.
+2. **Otherwise, a preview file** that renders the page's component with fixed data. It works on every shared link, through the preview build like any other preview.
+
+```ts
+// share, before uploading anything
+for (const line of previewLines(doc))
+  if (isLocalhost(line))
+    throw `${line} is a dev app a shared link can't reach. Use the app's hosted preview, or else a preview file, then share again.`;
+```
+
+Other sites need nothing: the reader's browser loads them directly.

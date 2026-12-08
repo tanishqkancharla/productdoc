@@ -49,4 +49,4 @@ https://stripe.com/pricing
 1. ✅ The preview build contract, hosted by `serve` and checked by `validate`. This removes the portal workaround and the per-app setup. Released in 0.19.0.
 2. ✅ Live previews on shared links. Released in 0.20.0.
 3. ✅ HTML files and inline previews. Released in 0.21.0.
-4. ✅ URLs: your dev app first, then other sites. Built, not released yet; sizes and shared-link snapshots are still to come.
+4. ✅ URLs: your dev app first, then other sites. Released in 0.22.0; `share` swapping dev-app pages for a hosted preview or a preview file is built, not released yet. Sizes are still to come.

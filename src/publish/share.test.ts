@@ -375,3 +375,31 @@ test("share uploads HTML previews and the files they link, without a preview bui
     /preview-size[\s\S]*<\/body>/,
   );
 });
+
+test("share stops on a dev app's URL, which a shared link can't reach", async (t) => {
+  const api = await fakeProductdoc();
+  const { root, spec } = await specRepo();
+  process.env.PRODUCTDOC_TOKEN = "test-token";
+  t.after(async () => {
+    delete process.env.PRODUCTDOC_TOKEN;
+    await api.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await fs.appendFile(
+    path.join(spec, "README.md"),
+    "\n```preview\nhttps://example.com/pricing\nhttp://localhost:3000/settings\n```\n",
+  );
+  const shared = await shareDocument({
+    dir: spec,
+    workspaceRoot: root,
+    origin: api.origin,
+    allow: [],
+    log: () => {},
+  });
+  assert.ok(shared instanceof Error);
+  assert.match(
+    shared.message,
+    /previews http:\/\/localhost:3000\/settings, a dev app .*hosted preview of the app.*otherwise write a preview file/,
+  );
+  assert.equal(api.requests.filter((r) => r.startsWith("PUT")).length, 0);
+});

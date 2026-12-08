@@ -12,7 +12,7 @@ import {
 } from "../cloud/protocol.js";
 import { DiffmapShareError, ProductdocRequestError } from "../errors.js";
 import { isLocalMedia, isVideoSource } from "../media.js";
-import { isHtmlRef } from "../parseFence.js";
+import { devAppOrigin, isHtmlRef } from "../parseFence.js";
 import { collectFences, collectMedia } from "../parseViewer.js";
 import { fingerprint } from "../preview/protocol.js";
 import { buildSpecPreviews, withSizeScript } from "../previewBuild.js";
@@ -163,6 +163,18 @@ async function bundleDocument(input: {
     changes: undefined,
     files: undefined,
   };
+  // A shared link can't reach the author's machine, so a dev app's page moves into a preview file first.
+  for (const page of pages)
+    for (const fence of collectFences(page.document.nodes))
+      if (fence.kind === "preview") {
+        const url = fence.stories.find(
+          (line) => devAppOrigin(line) !== undefined,
+        );
+        if (url !== undefined)
+          return new DiffmapShareError({
+            reason: `${page.file} previews ${url}, a dev app on this machine that a shared link can't reach. Nothing was uploaded. Replace the line with the same page on a hosted preview of the app, such as the branch's preview deployment, when the repo has one; otherwise write a preview file beside the spec that renders that page with fixed data and use its export. Check it with serve, then share again. \`npx product-doc@latest guide previews\` shows how`,
+          });
+      }
   for (const page of pages) {
     const bytes = await fs.readFile(page.path);
     manifest.pages[page.file] = add(page.file, bytes, "text/markdown");

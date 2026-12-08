@@ -39,7 +39,30 @@ export const Delete = { render: () => <Button tone="danger">Delete project</Butt
 
 `serve`, `validate`, and `share` write each `tsx preview` fence to the spec's `inline-previews/` folder, which ignores itself in git, so the preview build compiles it like the other preview files. `share` uploads HTML files, the files beside the spec they link, and `html preview` fences, so shared links show them too.
 
-**A running app or another site.** A line can also be a URL. A URL on this machine, such as `http://localhost:3000/settings`, shows the author's running dev app: `serve` passes it through its own address, so it works behind a portal, keeps hot reload, and needs no change to the app. A doc shows one dev app. Any other URL shows that site, if it allows framing. Both show in a fixed window you scroll inside, with a link to open the page in a tab. Prefer preview files for states the reader must see, such as errors and empty screens; a running app shows whatever its local data holds. Shared links can't reach the author's machine, so they show a note in place of a dev app's page.
+**A running app or another site.** A line can also be a URL. A URL on this machine, such as `http://localhost:3000/settings`, shows the author's running dev app: `serve` passes it through its own address, so it works behind a portal, keeps hot reload, and needs no change to the app. A doc shows one dev app. Any other URL shows that site, if it allows framing. Both show in a fixed window you scroll inside, with a link to open the page in a tab. Prefer preview files for states the reader must see, such as errors and empty screens; a running app shows whatever its local data holds. Shared links can't reach the author's machine, so `share` stops on a dev app's URL. Before sharing, replace each one, choosing from what the repo has:
+
+- **A hosted preview of the app**, such as the branch's preview deployment on Vercel or Netlify, with the same path. Use it when the repo deploys previews, the page loads there without signing in, and the reader can open it. It shows the real app.
+- **Otherwise, a preview file.** Render the page's component with fixed data, in a story named for the state the URL showed, and use its export. It works on every shared link.
+
+````text
+```preview [Settings]
+http://localhost:3000/settings
+```
+````
+
+becomes one of
+
+````text
+```preview [Settings]
+https://myapp-git-settings.vercel.app/settings
+```
+
+```preview [Settings]
+media/Settings.preview.tsx#Default
+```
+````
+
+Check the result with `serve`, then share.
 
 **Set up the preview build once per repo.** Skip this if the repo has `.product-doc/previews.json`. product-doc doesn't compile preview files itself: the repo has a small build of its own in `.product-doc/`, which `serve` runs and hosts, so the app's dev server doesn't need to run and the app doesn't change. Base it on how the app builds, so previews get the app's aliases, CSS, and plugins.
 
