@@ -38,16 +38,19 @@ The first agent that needs previews reads `apps/web/vite.config.ts` and writes f
 
    const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-   export default mergeConfig(app, defineConfig({
-     root: here("."),
-     base: "./",
-     build: {
-       outDir: process.env.PRODUCT_DOC_OUT,
-       emptyOutDir: true,
-       // Build previews.html, not the app's index.html.
-       rollupOptions: { input: here("previews.html") },
-     },
-   }));
+   export default mergeConfig(
+     app,
+     defineConfig({
+       root: here("."),
+       base: "./",
+       build: {
+         outDir: process.env.PRODUCT_DOC_OUT,
+         emptyOutDir: true,
+         // Build previews.html, not the app's index.html.
+         rollupOptions: { input: here("previews.html") },
+       },
+     }),
+   );
    ```
 
 2. **The page,** `.product-doc/previews.html`: an empty `root` div and a script tag for `previews.tsx`.
@@ -62,7 +65,15 @@ The first agent that needs previews reads `apps/web/vite.config.ts` and writes f
    import "../apps/web/src/index.css";
 
    setProjectAnnotations([
-     { decorators: [(Story) => <ThemeProvider><Story /></ThemeProvider>] },
+     {
+       decorators: [
+         (Story) => (
+           <ThemeProvider>
+             <Story />
+           </ThemeProvider>
+         ),
+       ],
+     },
    ]);
 
    // Lazy, so a block loads only its own spec's files.

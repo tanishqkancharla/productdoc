@@ -15,13 +15,13 @@ https://stripe.com/pricing
 ```
 ````
 
-| You write | What it is | Who runs it |
-| --- | --- | --- |
-| `media/Email.preview.tsx#Desktop` | A preview file in Storybook's format, next to the doc | The repo's preview build compiles it; product-doc hosts it |
-| `media/email.html` | A plain HTML file next to the doc | product-doc serves it as is |
-| A `tsx preview` or `html preview` fence | The same, written inline in the page | Same as the file kind |
-| `http://localhost:3000/settings` | A page of the app you already have running | Your dev server; product-doc shows it from its own address |
-| `https://stripe.com/pricing` | Someone else's site | That site, if it allows framing |
+| You write                               | What it is                                            | Who runs it                                                |
+| --------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| `media/Email.preview.tsx#Desktop`       | A preview file in Storybook's format, next to the doc | The repo's preview build compiles it; product-doc hosts it |
+| `media/email.html`                      | A plain HTML file next to the doc                     | product-doc serves it as is                                |
+| A `tsx preview` or `html preview` fence | The same, written inline in the page                  | Same as the file kind                                      |
+| `http://localhost:3000/settings`        | A page of the app you already have running            | Your dev server; product-doc shows it from its own address |
+| `https://stripe.com/pricing`            | Someone else's site                                   | That site, if it allows framing                            |
 
 ## What it feels like
 
