@@ -79,8 +79,9 @@ export function PreviewBlock(props: {
 /** The preview page's URL, or why a block can't show live UI here. */
 export function usePreviewPage(): { url: string } | { message: ReactNode } {
   const mode = useViewerMode();
-  const { deployment } = usePreviewsSource();
+  const { deployment, page } = usePreviewsSource();
   const config = useDiffmapConfig();
+  if (page !== undefined) return { url: page };
   if (mode !== "local" && (mode !== "github" || deployment === undefined))
     return {
       message: (

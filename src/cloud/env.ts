@@ -60,6 +60,8 @@ export type Env = {
   /** The website build in `dist/`. */
   ASSETS: Fetcher;
   BETTER_AUTH_URL: string;
+  /** Each document's preview origin, with `{id}`, such as `https://{id}.productdoc-preview.dev`. */
+  PREVIEW_ORIGIN: string;
   BETTER_AUTH_SECRET: string;
   /** Authorizes `npm run cloud:takedown` and `cloud:publishers`. */
   ADMIN_TOKEN: string;

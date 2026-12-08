@@ -30,6 +30,15 @@ export type Manifest = {
   changes: BlobRef | undefined;
   /** JSON: current contents of files that excerpts and references without a commit read. */
   files: BlobRef | undefined;
+  /** The repo's preview build, served at the document's own preview origin; see previewOrigin. */
+  previews?: SharedPreviews;
+};
+
+export type SharedPreviews = {
+  /** The spec's path from the build's root, which the build's page reads as `?doc=`. */
+  doc: string;
+  /** Every file the build wrote, by its path in the build, with `previews.html` at the top. */
+  files: Record<string, BlobRef>;
 };
 
 export type DocumentStatus = "shared" | "stopped" | "removed";
@@ -40,6 +49,8 @@ export type DocumentInfo = {
   status: DocumentStatus;
   owner: string;
   manifest: Manifest | undefined;
+  /** The preview page on the document's own preview origin, when the manifest has previews. */
+  previews?: string;
 };
 
 /** `.productdoc.json`, written into the document folder by `product-doc share`. */
@@ -71,6 +82,7 @@ export function manifestBlobs(manifest: Manifest) {
     ...Object.values(manifest.media),
     ...(manifest.changes === undefined ? [] : [manifest.changes]),
     ...(manifest.files === undefined ? [] : [manifest.files]),
+    ...Object.values(manifest.previews?.files ?? {}),
   ];
   return [...new Map(refs.map((ref) => [ref.hash, ref])).values()];
 }
@@ -87,7 +99,46 @@ export function parseManifest(value: unknown): Manifest | undefined {
   const changes = optionalRef(record.changes);
   const files = optionalRef(record.files);
   if (changes === "invalid" || files === "invalid") return undefined;
-  return { title: record.title, pages, media, changes, files };
+  const previews = parsePreviews(record.previews);
+  if (previews === "invalid") return undefined;
+  return {
+    title: record.title,
+    pages,
+    media,
+    changes,
+    files,
+    ...(previews === undefined ? {} : { previews }),
+  };
+}
+
+function parsePreviews(value: unknown): SharedPreviews | undefined | "invalid" {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object") return "invalid";
+  const { doc, files } = value as Record<string, unknown>;
+  if (typeof doc !== "string" || (doc !== "" && !isSafePath(doc)))
+    return "invalid";
+  const refs = parseRefs(files);
+  if (refs === undefined || refs["previews.html"] === undefined)
+    return "invalid";
+  return { doc, files: refs };
+}
+
+/**
+ * Each document's previews run on an origin of their own, on a separate domain, so a preview's code
+ * can't act as share.productdoc.dev or reach another document's previews. `template` holds `{id}`,
+ * such as `https://{id}.productdoc-preview.dev`.
+ */
+export function previewOrigin(template: string, id: string) {
+  return template.replace("{id}", id);
+}
+
+/** The document a request to a preview origin is for, or undefined when the host isn't one. */
+export function previewDocumentId(template: string, url: URL) {
+  const [before = "", after = ""] = template.split("{id}");
+  const origin = url.origin;
+  if (!origin.startsWith(before) || !origin.endsWith(after)) return undefined;
+  const id = origin.slice(before.length, origin.length - after.length);
+  return isDocumentId(id) ? id : undefined;
 }
 
 function parseRefs(value: unknown) {

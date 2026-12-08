@@ -57,6 +57,25 @@ test("parseManifest rejects paths outside the folder and malformed hashes", () =
     undefined,
   );
   assert.equal(parseManifest({ ...manifest, pages: {} }), undefined);
+  const previews = { doc: "docs/demo", files: { "previews.html": ref } };
+  assert.deepEqual(
+    parseManifest({ ...manifest, previews })?.previews,
+    previews,
+  );
+  assert.equal(
+    parseManifest({ ...manifest, previews: { ...previews, files: {} } }),
+    undefined,
+  );
+  assert.equal(
+    parseManifest({
+      ...manifest,
+      previews: {
+        ...previews,
+        files: { "../x.js": ref, "previews.html": ref },
+      },
+    }),
+    undefined,
+  );
 });
 
 /** The parts of productdoc.dev's API that `share` calls, keeping everything in memory. */
@@ -255,4 +274,60 @@ test("share stops before uploading a key or a gitignored file, unless allowed", 
   const ignored = await share([]);
   assert.ok(ignored instanceof Error);
   assert.match(ignored.message, /docs\/demo\/shot\.png .*gitignored/);
+});
+
+test("share uploads the preview build for live previews, but not one that inlines a key", async (t) => {
+  const api = await fakeProductdoc();
+  const { root, spec } = await specRepo();
+  process.env.PRODUCTDOC_TOKEN = "test-token";
+  t.after(async () => {
+    delete process.env.PRODUCTDOC_TOKEN;
+    await api.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await fs.appendFile(
+    path.join(spec, "README.md"),
+    "\n```preview\nButton.preview.tsx#Primary\n```\n",
+  );
+  await fs.writeFile(
+    path.join(spec, "Button.preview.tsx"),
+    "export default {};\nexport const Primary = {};\n",
+  );
+  await fs.mkdir(path.join(root, ".product-doc"));
+  // The build writes its page and one bundle, whose text comes from BUNDLE.
+  const build = `node -e 'const fs=require("fs"),p=require("path"),o=process.env.PRODUCT_DOC_OUT;fs.mkdirSync(p.join(o,"assets"));fs.writeFileSync(p.join(o,"previews.html"),"<p>page</p>");fs.writeFileSync(p.join(o,"assets","app.js"),process.env.BUNDLE)'`;
+  await fs.writeFile(
+    path.join(root, ".product-doc", "previews.json"),
+    JSON.stringify({ build }),
+  );
+  const share = () =>
+    shareDocument({
+      dir: spec,
+      workspaceRoot: root,
+      origin: api.origin,
+      allow: [],
+      log: () => {},
+    });
+
+  process.env.BUNDLE = "export const port = 3000;";
+  t.after(() => delete process.env.BUNDLE);
+  const shared = await share();
+  assert.ok(!(shared instanceof Error), String(shared));
+  const previews = api.manifests.get(shared.id)?.previews;
+  assert.equal(previews?.doc, "docs/demo");
+  assert.deepEqual(Object.keys(previews?.files ?? {}).toSorted(), [
+    "assets/app.js",
+    "previews.html",
+  ]);
+  assert.equal(
+    api.blobs.get(previews!.files["previews.html"]!.hash)?.toString(),
+    "<p>page</p>",
+  );
+
+  const puts = api.requests.filter((r) => r.startsWith("PUT")).length;
+  process.env.BUNDLE = `const key = "${"AKIA"}${"ABCDEFGHIJKLMNOP"}";`;
+  const keyed = await share();
+  assert.ok(keyed instanceof Error);
+  assert.match(keyed.message, /assets\/app\.js .*AWS access key/);
+  assert.equal(api.requests.filter((r) => r.startsWith("PUT")).length, puts);
 });

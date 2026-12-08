@@ -1,7 +1,7 @@
 import { createAuth, type Auth } from "./auth.ts";
-import { handleDocuments, json, problem } from "./documents.ts";
+import { handleDocuments, json, problem, respondPreview } from "./documents.ts";
 import type { Env } from "./env.ts";
-import { isDocumentId } from "./protocol.ts";
+import { isDocumentId, previewDocumentId } from "./protocol.ts";
 import { respondReader } from "./reader.ts";
 import { asset } from "./site.ts";
 
@@ -11,6 +11,17 @@ const DEV_PASSWORD = "productdoc-dev-password";
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // A document's preview origin serves only its preview build, never the site, sign-in, or API.
+    const previewId = previewDocumentId(env.PREVIEW_ORIGIN, url);
+    if (previewId !== undefined) {
+      const preview = await respondPreview(env, request, previewId, url).catch(
+        (error: unknown) => {
+          console.error(error);
+          return new Response("Try again.", { status: 500 });
+        },
+      );
+      return withSecurityHeaders(preview);
+    }
     const origin = new URL(env.BETTER_AUTH_URL).origin;
     const auth = createAuth(env);
     const response = await route(request, env, url, origin, auth).catch(
@@ -175,7 +186,11 @@ function withSecurityHeaders(response: Response) {
   const next = new Response(response.body, response);
   next.headers.set("X-Content-Type-Options", "nosniff");
   next.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (!next.headers.has("X-Frame-Options"))
+  // A response that names who may frame it, such as a preview file, keeps that rule.
+  const framers = /frame-ancestors/.test(
+    next.headers.get("Content-Security-Policy") ?? "",
+  );
+  if (!framers && !next.headers.has("X-Frame-Options"))
     next.headers.set("X-Frame-Options", "DENY");
   return next;
 }

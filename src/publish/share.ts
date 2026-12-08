@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {
   LIMITS,
@@ -12,6 +13,7 @@ import {
 import { DiffmapShareError, ProductdocRequestError } from "../errors.js";
 import { isLocalMedia, isVideoSource } from "../media.js";
 import { collectMedia } from "../parseViewer.js";
+import { buildSpecPreviews } from "../previewBuild.js";
 import { parseSpec, readSpec } from "../readSpec.js";
 import { readSnapshots } from "../share.js";
 import { forgetToken, login, savedToken } from "./auth.js";
@@ -178,6 +180,14 @@ async function bundleDocument(input: {
     }
   }
 
+  const previews = await bundlePreviews(
+    specDir,
+    pages.map((page) => page.document),
+    add,
+  );
+  if (previews instanceof Error) return previews;
+  if (previews !== undefined) manifest.previews = previews;
+
   const snapshot = await readSnapshots(input.workspaceRoot, pages);
   if (snapshot instanceof Error) return snapshot;
   const sourceFiles = new Set(Object.keys(snapshot.files));
@@ -247,6 +257,7 @@ async function bundleDocument(input: {
   const parts = [
     plural(Object.keys(manifest.pages).length, "page"),
     images > 0 ? plural(images, "screenshot") : undefined,
+    previews === undefined ? undefined : "live previews",
     recordings > 0 ? plural(recordings, "recording") : undefined,
     snapshot.changes.size > 0
       ? `${plural(snapshot.changes.size, "commit")} of diffs`
@@ -258,6 +269,53 @@ async function bundleDocument(input: {
     sourceFiles: [...sourceFiles].toSorted(),
     summary: `${listing(parts)} (${megabytes(total)})`,
   };
+}
+
+/**
+ * The repo's preview build for this spec, as blobs: `share` runs `build` and uploads what it wrote.
+ * Bundlers inline values such as Vite's `VITE_*` environment variables into the code, so the built
+ * text gets the same secret check as the source files.
+ */
+async function bundlePreviews(
+  specDir: string,
+  documents: Parameters<typeof buildSpecPreviews>[1],
+  add: (label: string, bytes: Uint8Array, type: string) => BlobRef,
+) {
+  const outDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "product-doc-previews-"),
+  );
+  try {
+    const build = await buildSpecPreviews(specDir, documents, outDir);
+    if (build === undefined || build instanceof Error) return build;
+    const files: Record<string, BlobRef> = {};
+    for (const entry of await fs.readdir(outDir, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!entry.isFile()) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      const name = path.relative(outDir, file).split(path.sep).join("/");
+      const bytes = await fs.readFile(file);
+      if (/\.(?:html|m?js|css|json|map|svg|txt)$/i.test(name)) {
+        const reason = secretReason(name, bytes.toString("utf8"));
+        if (reason !== undefined)
+          return new DiffmapShareError({
+            reason: `the preview build's ${name} would be shared, but ${reason}. Nothing was uploaded. The build may inline an environment value, such as a VITE_ variable; keep it out of the preview build and share again`,
+          });
+      }
+      files[name] = add(
+        `preview build's ${name}`,
+        bytes,
+        "application/octet-stream",
+      );
+    }
+    return {
+      doc: path.relative(build.root, specDir).split(path.sep).join("/"),
+      files,
+    };
+  } finally {
+    await fs.rm(outDir, { recursive: true, force: true });
+  }
 }
 
 /** Which of these absolute paths git ignores. Outside a repository, none. */

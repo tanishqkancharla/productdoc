@@ -129,13 +129,14 @@ export function exportsName(source: string, name: string) {
 }
 
 /**
- * `validate`'s check of the preview files a spec names: each file exists beside the spec and exports what the line names,
- * and the repo's preview build, which they need, runs without errors.
+ * Checks the preview files a spec names, each beside the spec with the export its line names, then runs the
+ * repo's preview build into `outDir`. Resolves to the build, or undefined when the spec names no preview files.
  */
-export async function checkPreviewFiles(
+export async function buildSpecPreviews(
   specDir: string,
   documents: ViewerDocument[],
-): Promise<Error | undefined> {
+  outDir: string,
+): Promise<PreviewBuild | Error | undefined> {
   const refs = documents
     .flatMap((document) => collectFences(document.nodes))
     .flatMap((fence) =>
@@ -169,11 +170,21 @@ export async function checkPreviewFiles(
     return new Error(
       `preview "${refs[0]!.line}" names a preview file, which needs a preview build: add .product-doc/previews.json at the repo root. \`npx product-doc@latest guide previews\` shows how`,
     );
+  const built = await buildPreviews(build, outDir);
+  return built ?? build;
+}
+
+/** `validate`'s check of a spec's preview files: they exist, and the preview build runs without errors. */
+export async function checkPreviewFiles(
+  specDir: string,
+  documents: ViewerDocument[],
+): Promise<Error | undefined> {
   const outDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "product-doc-previews-"),
   );
   try {
-    return await buildPreviews(build, outDir);
+    const built = await buildSpecPreviews(specDir, documents, outDir);
+    return built instanceof Error ? built : undefined;
   } finally {
     await fs.rm(outDir, { recursive: true, force: true });
   }

@@ -13,6 +13,13 @@ import * as Redacted from "effect/Redacted";
 
 const ZONE = "productdoc.dev";
 const DOMAIN = `share.${ZONE}`;
+/**
+ * Each shared document's preview build runs at <id>.productdoc-preview.dev: a domain apart from
+ * productdoc.dev, so a preview's code can't act as share.productdoc.dev, set its cookies, or reach
+ * another document's previews. The zone was bought in the same Cloudflare account; the stack reads it
+ * and never creates or deletes it.
+ */
+const PREVIEW_ZONE = "productdoc-preview.dev";
 
 const Database = Cloudflare.D1.Database("Database", {
   migrations: "./cloud/migrations",
@@ -64,6 +71,18 @@ export default Alchemy.Stack(
       });
     }
 
+    if (!dev) {
+      const previewZone = Cloudflare.Zone.Zone.lookup({ name: PREVIEW_ZONE });
+      // A proxied placeholder record, so Cloudflare answers for every subdomain and the route below sends it to the Worker.
+      yield* Cloudflare.DNS.Record("PreviewWildcard", {
+        zoneId: previewZone.zoneId,
+        name: `*.${PREVIEW_ZONE}`,
+        type: "AAAA",
+        content: "100::",
+        proxied: true,
+      });
+    }
+
     const authSecret = yield* Alchemy.makeRandom("BetterAuthSecret");
     // Local development signs in by email in place of Google and GitHub.
     const signIn: Record<string, string | Redacted.Redacted<string>> = dev
@@ -86,12 +105,19 @@ export default Alchemy.Stack(
       // This record for share.productdoc.dev takes precedence over the wildcard.
       domain:
         zone === undefined ? undefined : { name: DOMAIN, zoneId: zone.zoneId },
+      routes: dev
+        ? undefined
+        : [{ pattern: `*.${PREVIEW_ZONE}/*`, zoneName: PREVIEW_ZONE }],
       observability: { enabled: true },
       dev: { port: 8787 },
       env: {
         DB: Database,
         BLOBS: Documents,
         BETTER_AUTH_URL: Cloudflare.Worker.URL,
+        // Locally, browsers send any *.localhost name to this machine, so each document still gets an origin of its own.
+        PREVIEW_ORIGIN: dev
+          ? "http://{id}.localhost:8787"
+          : `https://{id}.${PREVIEW_ZONE}`,
         BETTER_AUTH_SECRET: authSecret,
         ADMIN_TOKEN: adminToken,
         ...signIn,

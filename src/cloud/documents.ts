@@ -7,6 +7,7 @@ import {
   isDocumentId,
   manifestBlobs,
   parseManifest,
+  previewOrigin,
   type DocumentInfo,
   type DocumentStatus,
   type Manifest,
@@ -76,14 +77,20 @@ async function readDocument(context: Context, id: string) {
   if (row === undefined || row.latest_version === null)
     return problem(404, "No document has this id.");
   const status = documentStatus(row);
+  const manifest =
+    status === "shared"
+      ? await readManifest(context.env, id, row.latest_version)
+      : undefined;
   const info: DocumentInfo = {
     id,
     status,
     owner: row.owner_name,
-    manifest:
-      status === "shared"
-        ? await readManifest(context.env, id, row.latest_version)
-        : undefined,
+    manifest,
+    ...(manifest?.previews === undefined
+      ? {}
+      : {
+          previews: `${previewOrigin(context.env.PREVIEW_ORIGIN, id)}${PREVIEW_FILES}previews.html?${new URLSearchParams({ doc: manifest.previews.doc })}`,
+        }),
   };
   return json(200, info, { "Cache-Control": "no-store" });
 }
@@ -245,6 +252,90 @@ async function commitVersion(context: Context, id: string) {
     ).bind(n, manifest.title.slice(0, 200), id),
   ]);
   return json(201, { n, link: documentLink(context.origin, id) });
+}
+
+/**
+ * A file of a document's preview build, on that document's own preview origin. The build is the
+ * sharer's app code, so it never runs on share.productdoc.dev: this origin has no session cookie,
+ * and only the shared reader may frame its pages.
+ */
+export async function respondPreview(
+  env: Env,
+  request: Request,
+  id: string,
+  url: URL,
+) {
+  if (request.method !== "GET" && request.method !== "HEAD") return notFound();
+  // A page opened on its own, outside the reader's frame, could pose as anything; only frames load.
+  if (request.headers.get("Sec-Fetch-Dest") === "document") return notFound();
+  const row = await findDocument(env, id);
+  if (
+    row === undefined ||
+    row.latest_version === null ||
+    documentStatus(row) !== "shared"
+  )
+    return notFound();
+  const manifest = await readManifest(env, id, row.latest_version);
+  if (!url.pathname.startsWith(PREVIEW_FILES)) return notFound();
+  let name: string;
+  try {
+    name = decodeURIComponent(url.pathname.slice(PREVIEW_FILES.length));
+  } catch {
+    return notFound();
+  }
+  const ref = manifest?.previews?.files[name];
+  if (ref === undefined) return notFound();
+  const object = await env.BLOBS.get(blobKey(id, ref.hash));
+  if (object === null) return notFound();
+  return new Response(request.method === "HEAD" ? undefined : object.body, {
+    headers: {
+      "Content-Type": previewType(name),
+      "Content-Length": String(object.size),
+      "Cache-Control": "public, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": `frame-ancestors ${new URL(env.BETTER_AUTH_URL).origin}`,
+    },
+  });
+}
+
+/**
+ * Where a preview origin serves the build's files. Not the root: the Worker's static assets answer
+ * every `/assets/*` request before the Worker runs, on any host, and builds put their bundles there.
+ */
+const PREVIEW_FILES = "/files/";
+
+function notFound() {
+  return new Response("Not found.", {
+    status: 404,
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+const PREVIEW_TYPES: Record<string, string> = {
+  html: "text/html; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  mjs: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  svg: "image/svg+xml",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  wasm: "application/wasm",
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+/** By file name, since a build's pages and scripts must run as themselves on the preview origin. */
+function previewType(name: string) {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  return PREVIEW_TYPES[extension] ?? "application/octet-stream";
 }
 
 export async function findDocument(env: Env, id: string) {

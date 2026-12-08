@@ -29,10 +29,13 @@ import {
 } from "../protocol.ts";
 import { getJson } from "./api.ts";
 
-/** Previews and flows run only in a local viewer until productdoc.dev hosts them. */
-const noPreviews: PreviewsSource = {
-  load: () => Promise.resolve({ config: {} }),
-};
+/** A shared document's previews and flows load its uploaded preview build, when it has one. */
+// One load function, so the blocks' config hook doesn't reload on every render.
+const noConfig: PreviewsSource["load"] = () => Promise.resolve({ config: {} });
+
+function sharedPreviews(page: string | undefined): PreviewsSource {
+  return page === undefined ? { load: noConfig } : { load: noConfig, page };
+}
 
 type Loaded = {
   info: DocumentInfo;
@@ -130,7 +133,7 @@ export function SharedApp() {
   const manifest = info.manifest!;
   const changes = view.loaded.changes;
   return shell((headerActions) => (
-    <PreviewsSourceContext.Provider value={noPreviews}>
+    <PreviewsSourceContext.Provider value={sharedPreviews(info.previews)}>
       <MediaResolverContext.Provider
         value={(src) => mediaUrl(id, manifest, src)}
       >

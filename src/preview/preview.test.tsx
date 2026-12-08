@@ -45,6 +45,8 @@ test("only the local viewer and diffmap.dev may drive the page", () => {
   assert.equal(isViewerOrigin("http://127.0.0.1:4310"), true);
   assert.equal(isViewerOrigin("http://localhost:5173"), true);
   assert.equal(isViewerOrigin("https://www.diffmap.dev"), true);
+  assert.equal(isViewerOrigin("https://share.productdoc.dev"), true);
+  assert.equal(isViewerOrigin("https://abc.productdoc-preview.dev"), false);
   assert.equal(isViewerOrigin("https://diffmap.dev.attacker.example"), false);
   assert.equal(isViewerOrigin("https://127.0.0.1:4310"), false);
   assert.equal(isViewerOrigin("http://127.0.0.1.attacker.example"), false);
