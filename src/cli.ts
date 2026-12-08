@@ -180,6 +180,13 @@ const cli = Cli.create("product-doc", {
       const result = read instanceof Error ? read : parseSpec(read);
       if (result instanceof Error)
         return c.error({ code: "DIFFMAP", message: result.message });
+      const { checkPreviewFiles } = await import("./previewBuild.js");
+      const previews = await checkPreviewFiles(
+        read instanceof Error ? file : read.dir,
+        result.map((page) => page.document),
+      );
+      if (previews instanceof Error)
+        return c.error({ code: "DIFFMAP", message: previews.message });
       return c.ok({
         file,
         valid: true,

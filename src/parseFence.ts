@@ -85,6 +85,21 @@ export type FlowState = {
   action: string | undefined;
 };
 
+/** `media/Email.preview.tsx#Desktop`: an export of a preview file, by its path from the spec's directory. */
+export function parsePreviewFileRef(line: string) {
+  const match = /^([^#\s:]+\.[cm]?[jt]sx?)#([A-Za-z_$][\w$]*)$/.exec(line);
+  if (match === null) return undefined;
+  return { file: match[1]!, exportName: match[2]! };
+}
+
+/** A line of a preview or flow fence: a Storybook story ID, or a preview file's export. */
+export function isPreviewRef(line: string) {
+  return (
+    /^[a-z0-9-]+--[a-z0-9-]+$/.test(line) ||
+    parsePreviewFileRef(line) !== undefined
+  );
+}
+
 const fileRefPattern = /^(\d+):(\d+):(.+)$/;
 const diffPathPattern = /^diff:(.+)$/;
 
@@ -262,10 +277,10 @@ export function parseFlow(source: string): {
         states,
         problem: `${where} needs the action that leads to it, as in "${story}: Log in"`,
       };
-    if (!/^[a-z0-9-]+--[a-z0-9-]+$/.test(story))
+    if (!isPreviewRef(story))
       return {
         states,
-        problem: `${where}: "${story}" is not a Storybook story ID, which looks like auth-log-in--wrong-password`,
+        problem: `${where}: "${story}" is neither a preview file's export, such as media/Auth.preview.tsx#WrongPassword, nor a Storybook story ID, such as auth-log-in--wrong-password`,
       };
     if (states.some((state) => state.story === story))
       return {

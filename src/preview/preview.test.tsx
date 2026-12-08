@@ -6,6 +6,7 @@ import { PreviewView } from "./PreviewRoute.tsx";
 import {
   fingerprint,
   isViewerOrigin,
+  loadSpecFiles,
   parseViewerMessage,
   resolveStories,
   storyInfo,
@@ -167,5 +168,54 @@ test("the page renders the story the URL names with its decorators, or says what
   assert.match(
     render(),
     /Pick a story.*Settings\/Preferences.*href="\?story=settings-preferences--empty-name"/,
+  );
+});
+
+test("a preview build loads only its spec's files and names stories by file and export", async () => {
+  const loaded: string[] = [];
+  const file = (key: string, module: unknown) => async () => {
+    loaded.push(key);
+    return module;
+  };
+  const { modules, problems } = await loadSpecFiles(
+    {
+      "../.diffmap/specs/settings/media/Preferences.preview.tsx": file(
+        "settings",
+        {
+          default: { component: Preferences },
+          Editing: {},
+          Empty: { args: { name: "" } },
+        },
+      ),
+      "../.diffmap/specs/settings-old/Old.preview.tsx": file(
+        "settings-old",
+        {},
+      ),
+      "../.diffmap/specs/other/Other.preview.tsx": file("other", {}),
+      "../.diffmap/specs/settings/Broken.preview.tsx": async () => {
+        throw new Error("boom");
+      },
+    },
+    ".diffmap/specs/settings",
+  );
+  assert.deepEqual(loaded, ["settings"]);
+  assert.deepEqual(problems, ["Broken.preview.tsx could not be loaded: boom"]);
+  const catalog = resolveStories(modules, compose, true);
+  assert.deepEqual(catalog.problems, []);
+  assert.deepEqual(
+    [...catalog.stories.keys()],
+    [
+      "media/Preferences.preview.tsx#Editing",
+      "media/Preferences.preview.tsx#Empty",
+    ],
+  );
+  assert.equal(
+    renderToStaticMarkup(
+      <PreviewView
+        catalog={catalog}
+        storyId="media/Preferences.preview.tsx#Empty"
+      />,
+    ),
+    '<div data-preview-story="media/Preferences.preview.tsx#Empty" style="display:flow-root"><p class="preferences"></p></div>',
   );
 });

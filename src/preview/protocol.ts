@@ -127,6 +127,34 @@ export type StoryCatalog = {
 /** What `import.meta.glob("../**\/*.stories.tsx", { eager: true })` returns. */
 export type StoryModules = Record<string, unknown>;
 
+/** What a lazy `import.meta.glob("../.diffmap/specs/**\/*.preview.tsx")` returns: each preview file's path and its loader. */
+export type PreviewFiles = Record<string, () => Promise<unknown>>;
+
+/**
+ * Loads the preview files of the spec at `doc`, a path from the repo's root such as `.diffmap/specs/launch-email`,
+ * keyed by their path from the spec. A glob key is read as a path from the repo's root once its leading `../`, `./`, or `/` go.
+ */
+export async function loadSpecFiles(files: PreviewFiles, doc: string) {
+  const prefix = doc.replace(/^\.\/|\/$/g, "");
+  const modules: StoryModules = {};
+  const problems: string[] = [];
+  await Promise.all(
+    Object.entries(files).map(async ([key, load]) => {
+      const file = key.replace(/^(?:\.{1,2}\/|\/)+/, "");
+      if (prefix !== "" && !file.startsWith(`${prefix}/`)) return;
+      const relative = prefix === "" ? file : file.slice(prefix.length + 1);
+      try {
+        modules[relative] = await load();
+      } catch (error) {
+        problems.push(
+          `${relative} could not be loaded: ${errorMessage(error)}`,
+        );
+      }
+    }),
+  );
+  return { modules, problems };
+}
+
 export type ComposeStories = (
   module: Record<string, unknown>,
 ) => Record<string, ComposedPreviewStory>;
@@ -134,6 +162,8 @@ export type ComposeStories = (
 export function resolveStories(
   modules: StoryModules,
   composeStories: ComposeStories,
+  /** Modules are preview files keyed by their path from the spec, so each story's ID is `<path>#<export>` and a title is optional. */
+  fromFiles = false,
 ): StoryCatalog {
   const stories = new Map<string, CatalogStory>();
   const problems: string[] = [];
@@ -145,7 +175,8 @@ export function resolveStories(
       problems.push(`${file} has no default export with the story's meta.`);
       continue;
     }
-    const title = (meta as { title?: unknown }).title;
+    const title =
+      (meta as { title?: unknown }).title ?? (fromFiles ? file : undefined);
     if (typeof title !== "string" || title === "") {
       problems.push(
         `${file} needs a \`title\` in its meta, so its story IDs match Storybook's.`,
@@ -154,18 +185,21 @@ export function resolveStories(
     }
     let composed: Record<string, ComposedPreviewStory>;
     try {
-      composed = composeStories(module);
+      composed = composeStories(
+        fromFiles ? { ...module, default: { ...meta, title } } : module,
+      );
     } catch (error) {
       problems.push(`${file} could not be composed: ${errorMessage(error)}`);
       continue;
     }
-    for (const Story of Object.values(composed)) {
-      if (stories.has(Story.id)) {
-        problems.push(`${file} reuses the story ID "${Story.id}".`);
+    for (const [exportName, Story] of Object.entries(composed)) {
+      const id = fromFiles ? `${file}#${exportName}` : Story.id;
+      if (stories.has(id)) {
+        problems.push(`${file} reuses the story ID "${id}".`);
         continue;
       }
-      stories.set(Story.id, {
-        id: Story.id,
+      stories.set(id, {
+        id,
         title,
         name: Story.storyName,
         description: storyDescription(Story.parameters),

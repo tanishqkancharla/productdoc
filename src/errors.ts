@@ -43,6 +43,7 @@ export const failureReasons = [
   "port_in_use",
   "listen_failed",
   "no_page",
+  "preview_build",
   // The viewer could not reach `serve`
   "unreachable",
   "other",

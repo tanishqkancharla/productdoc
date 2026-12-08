@@ -22,7 +22,7 @@ import {
 } from "./errors.js";
 import { GALLERY_LAYOUTS } from "./media.js";
 import { parseMermaidDiagram } from "./mermaid.js";
-import { parseFence, type Fence } from "./parseFence.js";
+import { isPreviewRef, parseFence, type Fence } from "./parseFence.js";
 import { serviceAnnotations } from "./services.js";
 
 export type ViewerDocument = {
@@ -136,15 +136,13 @@ export function parseViewerDocument(source: string, path = "spec") {
       continue;
     }
     if (fence.kind === "preview") {
-      const invalid = fence.stories.find(
-        (story) => !/^[a-z0-9-]+--[a-z0-9-]+$/.test(story),
-      );
+      const invalid = fence.stories.find((story) => !isPreviewRef(story));
       if (fence.stories.length === 0 || invalid !== undefined)
         return new DiffmapAnnotationError({
           reason:
             invalid === undefined
-              ? "a preview fence lists at least one Storybook story ID, one per line"
-              : `preview "${invalid}" is not a Storybook story ID, which looks like design-button--primary`,
+              ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, or a Storybook story ID"
+              : `preview "${invalid}" is neither a preview file's export, such as media/Button.preview.tsx#Primary, nor a Storybook story ID, such as design-button--primary`,
           failureReason: "preview_story",
         });
       continue;

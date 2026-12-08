@@ -105,7 +105,7 @@ function trackPageError(load: PageLoad) {
     });
 }
 
-// `serve` names each page file that changes, or sends `pages` when the list of pages changed.
+// `serve` names each page file that changes, or sends `pages` when the list of pages changed, or `previews` when the preview build rebuilt.
 const reloadToken =
   document.querySelector<HTMLMetaElement>('meta[name="diffmap-reload-token"]')
     ?.content ?? "";
@@ -120,7 +120,12 @@ function openReloadSocket() {
   const socket = new WebSocket(reloadUrl);
   let opened = false;
   socket.addEventListener("message", (event) => {
-    if (event.data === "pages" || event.data === shownFile)
+    // `previews` means the repo's preview build finished again.
+    if (
+      event.data === "pages" ||
+      event.data === "previews" ||
+      event.data === shownFile
+    )
       window.location.reload();
   });
   socket.addEventListener("open", () => {

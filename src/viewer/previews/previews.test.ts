@@ -48,7 +48,7 @@ test("a flow names what is wrong with it", () => {
     ["auth-log-in--empty: Open the page", "is the starting state"],
     ["auth-log-in--empty\n  auth-log-in--filled", "needs the action"],
     ["auth-log-in--empty\nauth-log-in--filled: Fill", "is not indented"],
-    ["auth-log-in--empty\n  Filled: Fill", "is not a Storybook story ID"],
+    ["auth-log-in--empty\n  Filled: Fill", "nor a Storybook story ID"],
     [
       "auth-log-in--empty\n  auth-log-in--filled: Fill\n  auth-log-in--filled: Again",
       "twice",
@@ -69,7 +69,28 @@ test("a flow names what is wrong with it", () => {
     String(
       parseViewerDocument("# Buttons\n\n```preview\nPrimary\n```\n", "spec.md"),
     ),
-    /is not a Storybook story ID/,
+    /nor a Storybook story ID/,
+  );
+  for (const ref of [
+    "media/Button.preview.tsx",
+    "Button.preview.tsx#primary-1",
+  ])
+    assert.match(
+      String(
+        parseViewerDocument(
+          `# Buttons\n\n\`\`\`preview\n${ref}\n\`\`\`\n`,
+          "spec.md",
+        ),
+      ),
+      /nor a Storybook story ID/,
+    );
+  const files = parseFlow(
+    "media/LogIn.preview.tsx#Empty\n  media/LogIn.preview.tsx#Filled: Fill in the form",
+  );
+  assert.equal(files.problem, undefined);
+  assert.deepEqual(
+    files.states.map((state) => state.story),
+    ["media/LogIn.preview.tsx#Empty", "media/LogIn.preview.tsx#Filled"],
   );
 });
 
@@ -93,6 +114,10 @@ test("stories read by name, from the page or from their IDs", () => {
   assert.equal(storyLabel("TwoFactor"), "Two Factor");
   assert.equal(
     storyLabelFromId("auth-log-in--wrong-password"),
+    "Wrong Password",
+  );
+  assert.equal(
+    storyLabelFromId("media/log-in.preview.tsx#WrongPassword"),
     "Wrong Password",
   );
 });

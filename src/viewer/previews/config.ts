@@ -51,8 +51,10 @@ export function storyLabel(name: string) {
     .replace(/^./, (first) => first.toUpperCase());
 }
 
-/** Before the page answers, a story's ID is all there is: `auth-log-in--wrong-password` reads "Wrong Password". */
+/** Before the page answers, a story's ID is all there is: `auth-log-in--wrong-password` and `media/LogIn.preview.tsx#WrongPassword` read "Wrong Password". */
 export function storyLabelFromId(id: string) {
+  const hash = id.lastIndexOf("#");
+  if (hash !== -1) return storyLabel(id.slice(hash + 1));
   return id
     .slice(id.indexOf("--") + 2)
     .split("-")

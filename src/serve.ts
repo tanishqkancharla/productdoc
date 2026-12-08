@@ -3,11 +3,18 @@ import { createReadStream, watch, type FSWatcher } from "node:fs";
 import fs from "node:fs/promises";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import { pipeline, type Duplex } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { readDiffmapConfig } from "./readDiffmapConfig.js";
+import {
+  PREVIEW_BUILD_PATH,
+  findPreviewBuild,
+  previewPageUrl,
+  runPreviewCommand,
+} from "./previewBuild.js";
 import {
   DiffmapFileError,
   DiffmapServeError,
@@ -138,6 +145,13 @@ export async function startServer(input: StartServerInput) {
     warnings.push(...findUnlistedFiles(page.document.changeCards, changes));
   }
   const specDir = read.dir;
+  const foundBuild = await findPreviewBuild(specDir);
+  if (foundBuild instanceof Error)
+    return new DiffmapServeError({
+      reason: foundBuild.message,
+      failureReason: "preview_build",
+    });
+  const previewBuild = foundBuild;
 
   const title = read.spec.title;
   // DIFFMAP_DEV serves the viewer from source through Vite, with hot reload, for working on diffmap itself.
@@ -171,6 +185,33 @@ export async function startServer(input: StartServerInput) {
   }, input.pingIntervalMs ?? RELOAD_PING_MS);
   pingTimer.unref();
   let watcher: FSWatcher | undefined;
+  /** The repo's preview build, rebuilding into `previewOut` while the server runs. */
+  let previewProcess: ReturnType<typeof runPreviewCommand> | undefined;
+  let previewWatcher: FSWatcher | undefined;
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewRestartTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewOut: string | undefined;
+  let previewFilesWatcher: FSWatcher | undefined;
+  const stopPreviewProcess = () => {
+    if (previewProcess?.pid === undefined || previewProcess.exitCode !== null)
+      return;
+    try {
+      // The command runs in a shell; signal its whole group so the bundler it started stops too.
+      process.kill(-previewProcess.pid, "SIGTERM");
+    } catch {
+      // It already exited.
+    }
+  };
+  const startPreviewProcess = () => {
+    if (previewBuild === undefined || previewOut === undefined) return;
+    stopPreviewProcess();
+    previewProcess = runPreviewCommand(
+      previewBuild,
+      previewBuild.config.watch ?? previewBuild.config.build,
+      previewOut,
+    );
+    previewProcess.on("error", noop);
+  };
   let outline = pageOutline(read.spec.pages);
   const changedPages = new Set<string>();
   const sendReload = async () => {
@@ -251,6 +292,13 @@ export async function startServer(input: StartServerInput) {
     clearTimeout(reloadTimer);
     clearInterval(pingTimer);
     watcher?.close();
+    clearTimeout(previewTimer);
+    clearTimeout(previewRestartTimer);
+    previewWatcher?.close();
+    stopPreviewProcess();
+    previewFilesWatcher?.close();
+    if (previewOut !== undefined)
+      await fs.rm(path.dirname(previewOut), { recursive: true, force: true });
     for (const client of reloadClients) client.destroy();
     if (vite !== undefined) await vite.close();
     await new Promise<void>((resolve) => {
@@ -314,9 +362,46 @@ export async function startServer(input: StartServerInput) {
         JSON.stringify(
           "error" in configRead
             ? { error: `${configRead.file}: ${configRead.error}` }
-            : { config: configRead.config },
+            : {
+                config:
+                  previewBuild === undefined
+                    ? configRead.config
+                    : {
+                        ...configRead.config,
+                        // The build's page, served here, takes the place of an app's own preview page.
+                        previews: {
+                          ...configRead.config.previews,
+                          local: previewPageUrl(previewBuild, specDir),
+                        },
+                      },
+              },
         ),
       );
+      return;
+    }
+    if (get && pathname.startsWith(PREVIEW_BUILD_PATH)) {
+      let file: string | undefined;
+      try {
+        file =
+          previewOut === undefined
+            ? undefined
+            : path.join(
+                previewOut,
+                path.normalize(
+                  decodeURIComponent(pathname.slice(PREVIEW_BUILD_PATH.length)),
+                ),
+              );
+      } catch {
+        file = undefined;
+      }
+      if (file === undefined || !file.startsWith(previewOut + path.sep)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      // The build's page runs the repo's own code with whatever it loads; only the viewer, on this origin, may frame it.
+      res.setHeader("content-security-policy", "frame-ancestors 'self'");
+      await sendFile(req, res, file, { "cache-control": "no-cache" });
       return;
     }
     if (req.method === "GET" && pathname === "/__diffmap/document") {
@@ -459,6 +544,44 @@ export async function startServer(input: StartServerInput) {
     return registered;
   }
   registryPath = registered;
+  if (previewBuild !== undefined) {
+    previewOut = path.join(
+      await fs.mkdtemp(path.join(os.tmpdir(), "product-doc-previews-")),
+      "out",
+    );
+    await fs.mkdir(previewOut);
+    startPreviewProcess();
+    try {
+      // A bundler's watch mode follows the files it already built, so a preview file added beside the spec needs a fresh start.
+      previewFilesWatcher = watch(
+        specDir,
+        { recursive: true },
+        (event, name) => {
+          if (event !== "rename" || name === null) return;
+          if (!/\.preview\.[cm]?[jt]sx?$/.test(name)) return;
+          clearTimeout(previewRestartTimer);
+          previewRestartTimer = setTimeout(startPreviewProcess, 200);
+        },
+      );
+      previewFilesWatcher.on("error", noop);
+    } catch {
+      // Without it, new preview files show after `serve` restarts.
+    }
+    try {
+      // Each build rewrites previews.html; open pages reload so their blocks load the new build.
+      previewWatcher = watch(previewOut, (_event, name) => {
+        if (name !== "previews.html") return;
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(() => {
+          for (const client of reloadClients)
+            client.write(textFrame("previews"));
+        }, 100);
+      });
+      previewWatcher.on("error", noop);
+    } catch {
+      // Without a watcher the blocks still load the newest build; they just don't reload on their own.
+    }
+  }
   inactivityTimer = setTimeout(
     () => {
       // oxlint-disable-next-line typescript/no-floating-promises -- Timer callbacks cannot await shutdown.

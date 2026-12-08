@@ -1,63 +1,86 @@
 # Live previews
 
-A `preview` or `flow` block runs the app's real components in the spec, from the app's own Storybook stories. Use a `preview` block for a component or a design, with its variants side by side. Use a `flow` block for a journey of several states, or one that branches. Keep screenshots for UI that cannot run without a real backend.
+A `preview` or `flow` block runs real UI in the spec, from preview files in Storybook's format. Use a `preview` block for a component or a design, with its variants side by side. Use a `flow` block for a journey of several states, or one that branches. Keep screenshots for UI that cannot run without a real backend.
 
 ````text
 ```preview [The log-in screen]
-auth-log-in--empty
-auth-log-in--wrong-password
+media/LogIn.preview.tsx#Empty
+media/LogIn.preview.tsx#WrongPassword
 ```
 
 ```flow [Logging in]
-auth-log-in--empty
-  auth-log-in--filled: Fill in email and password
-    auth-log-in--signed-in: Log in
-    auth-log-in--wrong-password: Log in with the wrong password
-  auth-log-in--forgot: Click "Forgot password?"
+media/LogIn.preview.tsx#Empty
+  media/LogIn.preview.tsx#Filled: Fill in email and password
+    media/LogIn.preview.tsx#SignedIn: Log in
+    media/LogIn.preview.tsx#WrongPassword: Log in with the wrong password
+  media/LogIn.preview.tsx#Forgot: Click "Forgot password?"
 ```
 ````
 
-Name stories by their Storybook ID. In a `flow`, the first line is the starting state, and each later story is indented two spaces under the state it follows, with the action that leads to it after a colon. List the happy path first: the block's next-step button follows a state's first child.
+Each line names an export of a preview file, by its path from the spec's directory: `media/LogIn.preview.tsx#WrongPassword`. Write preview files beside the spec, such as in `media/`, and name them `*.preview.tsx`. In a `flow`, the first line is the starting state, and each later state is indented two spaces under the state it follows, with the action that leads to it after a colon. List the happy path first: the block's next-step button follows a state's first child.
 
-**Set up the app once.** Skip this if the repo's `.diffmap/config.json` already has `previews`.
+**Set up the preview build once per repo.** Skip this if the repo has `.product-doc/previews.json`. product-doc doesn't compile preview files itself: the repo has a small build of its own in `.product-doc/`, which `serve` runs and hosts, so the app's dev server doesn't need to run and the app doesn't change. Base it on how the app builds, so previews get the app's aliases, CSS, and plugins.
 
-1. If the app has no Storybook, add `@storybook/react` and `storybook` as dev dependencies; no Storybook server or config is needed. For screens that call the server, add `msw` and `msw-storybook-addon`, run `npx msw init public`, and add `mswLoader` to the preview's `loaders`.
-2. Add a page that the dev server and preview deployments serve, and the production deployment leaves out. In a Vite app, it is a `previews.html` beside `index.html`, added to `build.rollupOptions.input` only when the build is not for production, such as when `VERCEL_ENV` is not `production`. It loads:
+1. Write `.product-doc/previews.json` with the commands `serve` and `validate` run from the repo root. `build` writes static files to the directory in `$PRODUCT_DOC_OUT`, with a `previews.html` at its top; `watch` does the same and rebuilds on every change.
 
-   ```tsx
-   import { createRoot } from "react-dom/client";
-   import { setProjectAnnotations } from "@storybook/react";
-   import { PreviewRoute } from "product-doc/preview";
-   import preview from "../../.storybook/preview";
-
-   setProjectAnnotations([preview]);
-   const stories = import.meta.glob("../**/*.stories.tsx", { eager: true });
-   createRoot(document.getElementById("root")!).render(
-     <PreviewRoute stories={stories} />,
-   );
-   ```
-
-   In a Next.js app, it is `app/__previews/page.tsx`, which calls `notFound()` on the production deployment, such as when `VERCEL_ENV` is `production`, and otherwise renders a client component with the same `PreviewRoute`, passing the story modules imported by hand. Import the project's `.storybook/preview` when it exists, so every story gets the app's decorators, providers, and global styles.
-
-3. Send `previewFrameAncestors`, from `product-doc/preview`, as the page's `Content-Security-Policy` header, so only the local viewer and diffmap.dev can frame it: from the dev server, as with Vite's `server.headers`, and from preview deployments, as with `headers` in `vercel.json` or `headers()` in `next.config`.
-4. Add the page's URLs to `.diffmap/config.json` at the repo root. `local` is the page on the dev server. `preview` is the page on each pull request's preview deployment, with `{branch}`, `{sha}`, or `{pull}`; diffmap.dev fills them from the pull request, with `{branch}` lowercase and every run of characters other than letters and digits turned into `-`, as Vercel and Netlify put a branch in a hostname. The deployment must be public, or diffmap.dev shows that it can't reach it.
-
-   ```json [.diffmap/config.json]
+   ```json [.product-doc/previews.json]
    {
-     "previews": {
-       "local": "http://localhost:5173/previews.html",
-       "preview": "https://myapp-git-{branch}-myteam.vercel.app/previews.html"
-     }
+     "build": "npx vite build --config .product-doc/vite.config.ts",
+     "watch": "npx vite build --watch --config .product-doc/vite.config.ts"
    }
    ```
 
-   Add a `flows` key only to change a flow's defaults: `"transitions": "render"` draws each state from the start instead of playing the step on the live UI, and `"viewport": { "width": 1280, "height": 800 }` sets the size of the expanded flow.
+2. Write the build. Any bundler works; for a Vite app, merge the app's own config, so the build stays in step with it:
+
+   ```ts [.product-doc/vite.config.ts]
+   import { fileURLToPath } from "node:url";
+   import { defineConfig, mergeConfig } from "vite";
+   import app from "../apps/web/vite.config";
+
+   const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+
+   export default mergeConfig(
+     app,
+     defineConfig({
+       root: here("."),
+       base: "./",
+       build: {
+         outDir: process.env.PRODUCT_DOC_OUT,
+         emptyOutDir: true,
+         rollupOptions: { input: here("previews.html") },
+       },
+     }),
+   );
+   ```
+
+   For a Next.js or webpack app, write a Vite or esbuild build that copies its path aliases and CSS setup; preview files render in the browser, so use client components. For a repo with no frontend yet, a plain Vite and React build is enough for mock components. Add `@storybook/react` and `storybook` as dev dependencies if the repo lacks them; no Storybook server or config is needed.
+
+3. Write `.product-doc/previews.html`, with a `root` div and a module script for `./previews.tsx`, and the script, which renders the spec's preview files with product-doc's renderer:
+
+   ```tsx [.product-doc/previews.tsx]
+   import { createRoot } from "react-dom/client";
+   import { setProjectAnnotations } from "@storybook/react";
+   import { PreviewRoute } from "product-doc/preview";
+   import preview from "../apps/web/.storybook/preview";
+
+   setProjectAnnotations([preview]);
+   const files = import.meta.glob("../.diffmap/specs/**/*.preview.tsx");
+   createRoot(document.getElementById("root")!).render(
+     <PreviewRoute files={files} />,
+   );
+   ```
+
+   Keep the glob lazy (no `eager`), so each block loads only its spec's files. Apply the app's global styles, providers, and wrappers through `setProjectAnnotations`, from the project's `.storybook/preview` when it exists, or in `decorators` you write; a wrapper around `PreviewRoute` is left out of each preview's measured height. For screens that call the server, add `msw` and `msw-storybook-addon`, run `npx msw init .product-doc/public`, add `mswLoader` to the `loaders`, and call `initialize({ serviceWorker: { url: "./mockServiceWorker.js" } })`, since `serve` hosts the build under `/__diffmap/previews/`, not at the site's root.
+
+4. Run `npx product-doc@latest validate` on a spec with a preview block: it runs `build` and fails with the build's output when it breaks.
+
+Add a `flows` key to `.diffmap/config.json` only to change a flow's defaults: `"transitions": "render"` draws each state from the start instead of playing the step on the live UI, and `"viewport": { "width": 1280, "height": 800 }` sets the size of the expanded flow.
 
 **Choose the states that matter.** Map where the person starts, what they do, and the success, loading, validation, failure, retry, and permission states that matter to the flow. For built UI, read the component and the screens that use it. For planning unbuilt UI (including greenfield web features or proposed mobile screens), design lightweight mock React components that show each proposed state clearly. Build the mocks from the project's existing design system, components, and tokens, so they look like the product. Mock only the data and the screens that do not exist yet.
 
 **Write the stories.**
 
-- Reuse the team's stories where they exist. Write new ones next to the component (or in a lightweight Vite + `@storybook/react` preview page when planning unbuilt or mobile UI), in Storybook's format, with a `title`.
+- Write preview files in the spec's directory, in Storybook's format: a default export with the component, and named exports with `args` or `render`. To reuse a team's existing story, re-export it with its meta from the preview file, as in `export { default, Empty } from "../../../../src/auth/LogIn.stories"`.
 - For built UI, render the real component through its props and the story's fixtures; if it mixes server calls with rendering, propose pulling out a small presentational component rather than copying it. For planned UI that does not exist yet, render clean mock React components and label them as proposed mocks in each story's description.
 - Answer every request from the story's `parameters.msw.handlers`, never a live backend: previews must not sign anyone in, charge a card, or change real data. Use fixed values, not timestamps or random content.
 - In a flow, each story after the first is one step from the story it is indented under. Its `play` does what the person does next, through `canvas` and `userEvent`, and its handlers give the server's answer to that step. Don't repeat the parent's steps: diffmap plays the path for you.
@@ -65,6 +88,6 @@ Name stories by their Storybook ID. In a `flow`, the first line is the starting 
 - Model events from outside the app, such as an email link or a provider's approval, as their own step with an action, not as buttons added to the UI.
 - Write each story's `parameters.docs.description.story` as the state's note: what just happened, what is saved or still pending, and what the person can do next. Mark behavior that does not exist yet as proposed.
 
-**Check before handing back.** With the app's dev server running, open each story on its own at `<previews.local>?story=<id>`, and each flow state at `?story=<id>&path=<ids from the start>`. Fix what the page lists as wrong with a story file. Then open the spec with `serve`, step through every state of each flow, and compare the states with the running app, in light and dark themes and at a narrow width. The blocks show live UI only while the dev server runs; on a pull request, they load its preview deployment.
+**Check before handing back.** Run `npx product-doc@latest validate` on the spec: it checks that each file and export exists and that the build succeeds. Then open the spec with `serve`, which runs `watch` and reloads the blocks after each rebuild; step through every state of each flow, and compare the states with the running app, in light and dark themes and at a narrow width.
 
-**Serve a build for readers.** Every block loads the whole app, and a dev server sends it as hundreds of separate modules, so a page of previews can take 20 seconds to load. When you hand the document to someone, build the app and serve the build, such as `vite build` and then `vite preview` with the same `Content-Security-Policy` in `preview.headers`, and point `previews.local` at that server's `previews.html`. Rebuild after you change a story.
+**Older setups.** A repo whose `.diffmap/config.json` has `previews.local` and no `.product-doc/previews.json` serves an app's own preview page, and its blocks name Storybook story IDs, such as `auth-log-in--wrong-password`. Keep it working as it is, and use the preview build for new previews. On diffmap.dev, blocks still load `previews.preview` from each pull request's deployment.

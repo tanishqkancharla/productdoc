@@ -779,3 +779,56 @@ test(
     }
   },
 );
+
+test(
+  "startServer runs the repo's preview build and hosts its page for the spec",
+  { timeout: 30_000 },
+  async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "preview-build-"));
+    const specDir = path.join(root, ".diffmap", "specs", "buttons");
+    await fs.mkdir(specDir, { recursive: true });
+    await fs.writeFile(path.join(specDir, "README.md"), "# Buttons\n");
+    await fs.mkdir(path.join(root, ".product-doc"));
+    const writePage = `require("fs").writeFileSync(require("path").join(process.env.PRODUCT_DOC_OUT, "previews.html"), "<p>built from " + process.cwd() + "</p>")`;
+    await fs.writeFile(
+      path.join(root, ".product-doc", "previews.json"),
+      JSON.stringify({ build: `node -e '${writePage}'` }),
+    );
+    const server = assertStarted(
+      await startServer({ filePath: specDir, workspaceRoot: root }),
+    );
+    try {
+      const config = (await (
+        await fetch(`${server.url}/__diffmap/config`)
+      ).json()) as { config: { previews?: { local?: string } } };
+      assert.equal(
+        config.config.previews?.local,
+        "/__diffmap/previews/previews.html?doc=.diffmap%2Fspecs%2Fbuttons",
+      );
+      let page: Response | undefined;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        page = await fetch(`${server.url}/__diffmap/previews/previews.html`);
+        if (page.status === 200) break;
+        await delay(100);
+      }
+      assert.equal(page?.status, 200);
+      assert.equal(
+        await page?.text(),
+        `<p>built from ${await fs.realpath(root)}</p>`,
+      );
+      // The page runs the repo's code, and only the viewer on this origin may frame it.
+      assert.equal(
+        page?.headers.get("content-security-policy"),
+        "frame-ancestors 'self'",
+      );
+      const escaped = await fetch(
+        `${server.url}/__diffmap/previews/%2e%2e%2f%2e%2e%2fREADME.md`,
+      );
+      assert.equal(escaped.status, 404);
+    } finally {
+      await server.shutdown();
+      await waitForClosed(server);
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  },
+);

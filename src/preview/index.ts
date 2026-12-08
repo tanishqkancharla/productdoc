@@ -8,5 +8,6 @@ export type {
   PreviewRouteMessage,
   PreviewStoryInfo,
   PreviewViewerMessage,
+  PreviewFiles,
   StoryModules,
 } from "./protocol.js";

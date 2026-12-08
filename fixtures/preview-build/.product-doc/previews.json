@@ -1,0 +1,4 @@
+{
+  "build": "npx vite build --config .product-doc/vite.config.ts",
+  "watch": "npx vite build --watch --config .product-doc/vite.config.ts"
+}

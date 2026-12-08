@@ -17,10 +17,12 @@ import {
   isViewerOrigin,
   parsePath,
   parseViewerMessage,
+  loadSpecFiles,
   resolveStories,
   storyInfo,
   type CatalogStory,
   type ComposeStories,
+  type PreviewFiles,
   type PreviewRouteMessage,
   type StoryCatalog,
   type StoryModules,
@@ -41,11 +43,60 @@ const PACED_DELAY_MS = 35;
  * its play function starts from what the story before it shows. To reach a state the page renders the first story and
  * plays each step; to move to a child of the state it shows, it plays only the child's step on the UI already there.
  */
-export function PreviewRoute({ stories }: { stories: StoryModules }) {
-  const catalog = useMemo(
-    () => resolveStories(stories, composeStories as unknown as ComposeStories),
-    [stories],
+export function PreviewRoute(
+  props: { stories: StoryModules } | { files: PreviewFiles },
+) {
+  return "files" in props ? (
+    <FilePreviews files={props.files} />
+  ) : (
+    <StoryPreviews stories={props.stories} fromFiles={false} problems={[]} />
   );
+}
+
+/**
+ * The page of a repo's preview build: `?doc=` names the spec, from the repo's root, and only that spec's preview files load.
+ * Each story's ID is its file's path from the spec and its export, as in `media/Email.preview.tsx#Desktop`.
+ */
+function FilePreviews({ files }: { files: PreviewFiles }) {
+  const [loaded, setLoaded] =
+    useState<Awaited<ReturnType<typeof loadSpecFiles>>>();
+  useEffect(() => {
+    let current = true;
+    const doc = new URLSearchParams(window.location.search).get("doc") ?? "";
+    void loadSpecFiles(files, doc).then((next) => {
+      if (current) setLoaded(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [files]);
+  if (loaded === undefined) return undefined;
+  return (
+    <StoryPreviews
+      stories={loaded.modules}
+      fromFiles
+      problems={loaded.problems}
+    />
+  );
+}
+
+function StoryPreviews({
+  stories,
+  fromFiles,
+  problems,
+}: {
+  stories: StoryModules;
+  fromFiles: boolean;
+  problems: string[];
+}) {
+  const catalog = useMemo(() => {
+    const resolved = resolveStories(
+      stories,
+      composeStories as unknown as ComposeStories,
+      fromFiles,
+    );
+    return { ...resolved, problems: [...problems, ...resolved.problems] };
+  }, [stories, fromFiles, problems]);
   const [initial] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const story = params.get("story") ?? undefined;
@@ -203,7 +254,14 @@ export function PreviewRoute({ stories }: { stories: StoryModules }) {
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      if (event.source !== window.parent || !isViewerOrigin(event.origin))
+      // A viewer on the page's own origin, such as `serve` hosting a preview build, can already script it.
+      if (
+        event.source !== window.parent ||
+        !(
+          isViewerOrigin(event.origin) ||
+          event.origin === window.location.origin
+        )
+      )
         return;
       const message = parseViewerMessage(event.data);
       if (message === undefined) return;
@@ -325,7 +383,12 @@ export function PreviewView({
 
 function StoryIndex({ catalog }: { catalog: StoryCatalog }) {
   if (catalog.stories.size === 0)
-    return <p>No stories yet. Add a *.stories.tsx file with a title.</p>;
+    return (
+      <p>
+        No stories yet. Add a *.stories.tsx file with a title, or a
+        *.preview.tsx file beside the spec.
+      </p>
+    );
   const byTitle = new Map<string, CatalogStory[]>();
   for (const story of catalog.stories.values())
     byTitle.set(story.title, [...(byTitle.get(story.title) ?? []), story]);
@@ -337,9 +400,7 @@ function StoryIndex({ catalog }: { catalog: StoryCatalog }) {
           <ul>
             {stories.map((story) => (
               <li key={story.id}>
-                <a href={`?${new URLSearchParams({ story: story.id })}`}>
-                  {story.name}
-                </a>
+                <a href={storyHref(story.id)}>{story.name}</a>
               </li>
             ))}
           </ul>
@@ -347,6 +408,15 @@ function StoryIndex({ catalog }: { catalog: StoryCatalog }) {
       ))}
     </ul>
   );
+}
+
+/** Keeps the page's other parameters, such as a preview build's `doc`. */
+function storyHref(id: string) {
+  // `location` is undefined where the index renders on a server, as in tests.
+  const params = new URLSearchParams(globalThis.location?.search);
+  params.set("story", id);
+  params.delete("path");
+  return `?${params}`;
 }
 
 const noticeStyle: CSSProperties = {
