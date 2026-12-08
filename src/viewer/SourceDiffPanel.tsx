@@ -843,7 +843,7 @@ const styles = {
     },
   }),
   // Loads that finish within the delay swap pages without dimming.
-  dimmed: style(motion.standard("opacity"), {
+  dimmed: style(motion.fast("opacity"), {
     "&[data-loading='true']": { opacity: 0.4, transitionDelay: "150ms" },
   }),
   // Holds the code and the loading screen that covers it.
@@ -856,7 +856,7 @@ const styles = {
     minHeight: 0,
   }),
   // Covers the last page in the code area's own background; loads that finish within the delay never show it.
-  loading: style(motion.standard("opacity"), {
+  loading: style(motion.fast("opacity"), {
     position: "absolute",
     inset: 0,
     display: "flex",

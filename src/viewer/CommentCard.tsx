@@ -164,7 +164,7 @@ const styles = {
     radius.md,
     shadow.subtle,
     spacing.padding({ x: 4, y: 4 }),
-    motion.standard("box-shadow"),
+    motion.fast("box-shadow"),
     {
       position: "relative",
       minWidth: 0,

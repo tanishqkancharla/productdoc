@@ -11,7 +11,7 @@ import {
   FileText,
   focusRing,
   GitBranch,
-  motionDurationMs,
+  motionDuration,
   motionEasing,
   text,
   WarningTriangle,
@@ -406,7 +406,7 @@ const styles = {
       // Files outside the review list recede until you point at or pick one.
       "&[data-dimmed='true'] > *": {
         opacity: 0.5,
-        transition: `opacity ${String(motionDurationMs)}ms ${motionEasing}`,
+        transition: `opacity ${String(motionDuration.fast)}ms ${motionEasing.out}`,
       },
       "&[data-dimmed='true']:is(:hover, :focus-visible, [aria-pressed='true']) > *":
         { opacity: 1 },
@@ -422,7 +422,7 @@ const styles = {
     // The total stat steps aside once the files show their own.
     "& > .stat": {
       opacity: 0.7,
-      transition: `opacity ${String(motionDurationMs)}ms ${motionEasing}`,
+      transition: `opacity ${String(motionDuration.fast)}ms ${motionEasing.out}`,
     },
     "&[aria-expanded='true'] > .stat": { opacity: 0 },
     "&:hover": { color: colors.gray[12] },

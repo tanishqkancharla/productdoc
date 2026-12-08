@@ -15,7 +15,7 @@ import {
   Drawer,
   focusRing,
   motionEasing,
-  overlayMotion,
+  motionTransition,
   radius,
   shadow,
   spacing,
@@ -47,16 +47,13 @@ const TOC_TRANSITION_MS = 180;
 const cardEnter: Transition = {
   type: "spring",
   visualDuration: 0.15,
-  bounce: overlayMotion.dialogEnter.bounce,
+  bounce: 0,
 };
 const cardExit: Transition = {
   duration: 0.09,
   ease: "easeIn",
 };
-const cardReduced: Transition = {
-  duration: overlayMotion.reduced.durationMs / 1000,
-  ease: "easeInOut",
-};
+const cardReduced: Transition = motionTransition("fast");
 
 /** Equal side gutters so the line rail fits and the article column stays centered. */
 export const TOC_SIDE_MARGIN_PX = 48;
@@ -514,7 +511,7 @@ const styles = {
     borderRadius: "999px",
     backgroundColor: colors.gray[8],
     opacity: 1,
-    transition: `opacity ${String(TOC_TRANSITION_MS)}ms ${motionEasing}`,
+    transition: `opacity ${String(TOC_TRANSITION_MS)}ms ${motionEasing.out}`,
     "@media (prefers-reduced-motion: reduce)": {
       transition: "none",
     },
