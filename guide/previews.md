@@ -19,6 +19,26 @@ media/LogIn.preview.tsx#Empty
 
 Each line names an export of a preview file, by its path from the spec's directory: `media/LogIn.preview.tsx#WrongPassword`. Write preview files beside the spec, such as in `media/`, and name them `*.preview.tsx`. In a `flow`, the first line is the starting state, and each later state is indented two spaces under the state it follows, with the action that leads to it after a colon. List the happy path first: the block's next-step button follows a state's first child.
 
+**HTML and quick variations.** A `preview` block can also list an HTML file beside the spec, such as `media/email.html`, for an email or a page that already exists as HTML. For a few lines of UI that don't need their own file, write the preview in the page: a `tsx preview` fence is a preview file, with each named export as one preview and imports from the spec's directory, and an `html preview` fence shows its HTML. HTML runs in a sandboxed frame with its scripts and forms but no access to the page, and needs no preview build.
+
+````text
+```preview [Confirmation email]
+media/email.html
+```
+
+```tsx preview [Danger button]
+import { Button } from "../../../src/ui/Button";
+
+export const Delete = { render: () => <Button tone="danger">Delete project</Button> };
+```
+
+```html preview [Unsubscribed]
+<p>You're unsubscribed.</p>
+```
+````
+
+`serve`, `validate`, and `share` write each `tsx preview` fence to the spec's `inline-previews/` folder, which ignores itself in git, so the preview build compiles it like the other preview files. HTML previews show only with `serve` for now, not on shared links.
+
 **Set up the preview build once per repo.** Skip this if the repo has `.product-doc/previews.json`. product-doc doesn't compile preview files itself: the repo has a small build of its own in `.product-doc/`, which `serve` runs and hosts, so the app's dev server doesn't need to run and the app doesn't change. Base it on how the app builds, so previews get the app's aliases, CSS, and plugins.
 
 1. Write `.product-doc/previews.json` with the commands `serve` and `validate` run from the repo root. `build` writes static files to the directory in `$PRODUCT_DOC_OUT`, with a `previews.html` at its top; `watch` does the same and rebuilds on every change.

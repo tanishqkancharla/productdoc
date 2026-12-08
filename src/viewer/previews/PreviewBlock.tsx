@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { colors, spacing, text } from "maui";
 import { style, useStyles } from "purse-styles";
 import { deploymentUrl } from "../../diffmapConfig.js";
-import type { PreviewStoryInfo } from "../../preview/protocol.js";
+import { isHtmlRef } from "../../parseFence.js";
+import { fingerprint, type PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
 import { useViewerMode } from "../viewerMode.ts";
 import {
@@ -11,14 +12,17 @@ import {
   useDiffmapConfig,
   usePreviewsSource,
 } from "./config.ts";
+import { HtmlFrame } from "./HtmlFrame.tsx";
 import { PreviewFrame, RunLocally } from "./PreviewFrame.tsx";
 
-/** A `preview` fence: each story it lists, live from the app's preview page, side by side when they fit. */
+/** A `preview` fence: each story or HTML page it lists, live, side by side when they fit. */
 export function PreviewBlock(props: {
   stories: string[];
+  inlineHtml?: string;
   title: string | undefined;
 }) {
   const page = usePreviewPage();
+  const local = useViewerMode() === "local";
   const [catalog, setCatalog] = useState<Map<string, PreviewStoryInfo>>();
   const card = useStyles(pierreShell);
   const caption = useStyles(fenceTitle);
@@ -29,41 +33,66 @@ export function PreviewBlock(props: {
   const cell = useStyles(styles.cell);
   const name = useStyles(styles.name);
   const note = useStyles(styles.note);
+  const htmlCell = (key: string, label: string, src: string) => (
+    <div key={key} className={cell}>
+      <div className={name}>{label}</div>
+      {local ? (
+        <HtmlFrame src={src} label={label} />
+      ) : (
+        <Notice>
+          HTML previews show when you <RunLocally />.
+        </Notice>
+      )}
+    </div>
+  );
   return (
     <figure className={card} data-diffmap-kind="preview">
       {props.title !== undefined && (
         <figcaption className={caption}>{props.title}</figcaption>
       )}
-      {"message" in page ? (
+      {props.inlineHtml !== undefined ? (
+        <div className={grid}>
+          {htmlCell(
+            "inline",
+            props.title ?? "HTML",
+            `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
+          )}
+        </div>
+      ) : !props.stories.some((line) => isHtmlRef(line)) &&
+        "message" in page ? (
         page.message
       ) : (
         <div className={grid}>
           {props.stories.map((id) => {
+            if (isHtmlRef(id))
+              return htmlCell(
+                id,
+                id.split("/").at(-1) ?? id,
+                `/__diffmap/html/${id.split("/").map(encodeURIComponent).join("/")}`,
+              );
             const info = catalog?.get(id);
+            const label =
+              info === undefined ? storyLabelFromId(id) : storyLabel(info.name);
             return (
               <div key={id} className={cell}>
-                <div className={name}>
-                  {info === undefined
-                    ? storyLabelFromId(id)
-                    : storyLabel(info.name)}
-                </div>
-                <PreviewFrame
-                  page={page.url}
-                  initialPath={[id]}
-                  mode="live"
-                  lazy
-                  maxHeight={560}
-                  label={
-                    info === undefined
-                      ? storyLabelFromId(id)
-                      : storyLabel(info.name)
-                  }
-                  onReady={(stories) =>
-                    setCatalog(
-                      new Map(stories.map((story) => [story.id, story])),
-                    )
-                  }
-                />
+                <div className={name}>{label}</div>
+                {"message" in page ? (
+                  page.message
+                ) : (
+                  <PreviewFrame
+                    page={page.url}
+                    initialPath={[id]}
+                    mode="live"
+                    lazy
+                    maxHeight={560}
+                    label={label}
+                    onReady={(stories) =>
+                      setCatalog(
+                        new Map(stories.map((story) => [story.id, story])),
+                      )
+                    }
+                  />
+                )}
                 {info?.description !== undefined && (
                   <div className={note}>{info.description}</div>
                 )}

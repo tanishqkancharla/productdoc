@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { parsePreviewFileRef } from "./parseFence.js";
+import { isHtmlRef, parsePreviewFileRef } from "./parseFence.js";
 import { collectFences, type ViewerDocument } from "./parseViewer.js";
 
 /** `.product-doc/previews.json`: commands that write a repo's preview files as static files, with a `previews.html` that renders them. */
@@ -129,6 +129,50 @@ export function exportsName(source: string, name: string) {
 }
 
 /**
+ * Writes each ```tsx preview fence to its file in the spec's `inline-previews/` folder, so the preview build compiles it like a
+ * preview file, and removes files of fences that changed or went away. Relative imports resolve from the spec's folder,
+ * like the page's other paths, so each moves up one level; a fence without a default export gets an empty one.
+ */
+export async function writeInlinePreviews(
+  specDir: string,
+  documents: ViewerDocument[],
+) {
+  const inline = new Map(
+    documents
+      .flatMap((document) => collectFences(document.nodes))
+      .flatMap((fence) =>
+        fence.kind === "preview" && fence.inlineTsx !== undefined
+          ? [[path.basename(fence.inlineTsx.file), fence.inlineTsx.source]]
+          : [],
+      ),
+  );
+  const dir = path.join(specDir, "inline-previews");
+  const existing = await fs.readdir(dir).catch(() => []);
+  for (const name of existing)
+    if (name !== ".gitignore" && !inline.has(name))
+      await fs.rm(path.join(dir, name), { force: true });
+  if (inline.size === 0) {
+    if (existing.length > 0) await fs.rm(dir, { recursive: true, force: true });
+    return;
+  }
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, ".gitignore"), "*\n");
+  for (const [name, source] of inline) {
+    const moved = source.replace(
+      /((?:from|import)\s*\(?\s*)(["'])(\.\.?\/)/g,
+      "$1$2../$3",
+    );
+    const text = /export\s+default\b/.test(source)
+      ? `${moved}\n`
+      : `${moved}\n\nexport default {};\n`;
+    const file = path.join(dir, name);
+    // Rewriting an unchanged file would start another build.
+    if ((await fs.readFile(file, "utf8").catch(() => undefined)) !== text)
+      await fs.writeFile(file, text);
+  }
+}
+
+/**
  * Checks the preview files a spec names, each beside the spec with the export its line names, then runs the
  * repo's preview build into `outDir`. Resolves to the build, or undefined when the spec names no preview files.
  */
@@ -137,7 +181,8 @@ export async function buildSpecPreviews(
   documents: ViewerDocument[],
   outDir: string,
 ): Promise<PreviewBuild | Error | undefined> {
-  const refs = documents
+  await writeInlinePreviews(specDir, documents);
+  const lines = documents
     .flatMap((document) => collectFences(document.nodes))
     .flatMap((fence) =>
       fence.kind === "preview"
@@ -145,11 +190,22 @@ export async function buildSpecPreviews(
         : fence.kind === "flow"
           ? fence.states.map((state) => state.story)
           : [],
+    );
+  for (const line of lines.filter(isHtmlRef)) {
+    const file = path.resolve(specDir, line);
+    const found = await fs.stat(file).catch(() => undefined);
+    if (
+      found?.isFile() !== true ||
+      !file.startsWith(path.resolve(specDir) + path.sep)
     )
-    .flatMap((line) => {
-      const ref = parsePreviewFileRef(line);
-      return ref === undefined ? [] : [{ line, ...ref }];
-    });
+      return new Error(
+        `preview "${line}" names an HTML file that isn't in ${specDir}. Paths are relative to the spec's directory`,
+      );
+  }
+  const refs = lines.flatMap((line) => {
+    const ref = parsePreviewFileRef(line);
+    return ref === undefined ? [] : [{ line, ...ref }];
+  });
   if (refs.length === 0) return undefined;
   for (const { line, file, exportName } of refs) {
     const source = await fs

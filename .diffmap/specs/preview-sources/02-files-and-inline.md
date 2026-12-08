@@ -1,17 +1,16 @@
 # Files and inline code
 
-Proposed. Not everything needs the app. An email draft, a design mock, or a quick component can be a plain file, or written right in the page.
+Built, not released yet. Not everything needs the app. An email draft, a design mock, or a quick component can be a plain file, or written right in the page.
 
 ## HTML files
 
 ````text
 ```preview [Launch email]
 media/draft/email.html
-media/draft/email.html 375x0
 ```
 ````
 
-A path ending in `.html` is shown as is. An optional size sets the width to render at; a height of `0` means "as tall as the content". The file's own links, such as `logo.png` next to it, load normally.
+A path ending in `.html` is shown as is, as tall as its content. The file's own links, such as `logo.png` next to it, load normally. HTML needs no preview build.
 
 ## Inline previews
 
@@ -33,7 +32,20 @@ export const Empty = { args: { messages: [] } };
 ```
 ````
 
-`serve` writes a `tsx preview` fence out as a preview file in a hidden folder next to the doc, so the repo's preview build compiles it like any other, and the block shows each of its exports. An `html preview` fence is shown like an HTML file. The page shows the live result; the code stays one click away.
+`serve`, `validate`, and `share` write a `tsx preview` fence out as a preview file in an `inline-previews/` folder next to the doc, which git ignores, so the repo's preview build compiles it like any other, and the block shows each of its exports. Imports start from the doc's folder, like every other path in the page. A fence without a default export gets an empty one. An `html preview` fence is shown like an HTML file.
+
+```ts
+// What serve does when the page changes
+for (const fence of tsxPreviewFences(page)) {
+  const file = `inline-previews/${hash(fence.source)}.preview.tsx`;
+  write(file, shiftRelativeImports(fence.source)); // the build's watch picks it up
+}
+removeFilesOfFencesThatWentAway();
+```
+
+## Not on shared links yet
+
+Shared links show `tsx` previews, inline or not, because `share` uploads the preview build. HTML files and `html preview` fences show only with `serve` for now; a shared doc says so in their place.
 
 ## Keeping them safe
 

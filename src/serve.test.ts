@@ -832,3 +832,107 @@ test(
     }
   },
 );
+
+function previewSourcesPage(label: string) {
+  return [
+    "# Email",
+    "",
+    "```preview",
+    "media/email.html",
+    "```",
+    "",
+    "```html preview [Unsubscribed]",
+    "<p>You're unsubscribed</p>",
+    "```",
+    "",
+    "```tsx preview",
+    'import { Button } from "./media/Button";',
+    `export const Delete = { render: () => <Button>${label}</Button> };`,
+    "```",
+    "",
+  ].join("\n");
+}
+
+test(
+  "startServer shows HTML previews in a sandbox and writes tsx preview fences for the preview build",
+  { timeout: 30_000 },
+  async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "preview-sources-"));
+    const specDir = path.join(root, ".diffmap", "specs", "email");
+    await fs.mkdir(path.join(specDir, "media"), { recursive: true });
+    await fs.writeFile(path.join(root, "secret.html"), "<p>outside</p>");
+    await fs.writeFile(
+      path.join(specDir, "media", "email.html"),
+      "<html><body><p>Saved</p></body></html>",
+    );
+    await fs.writeFile(
+      path.join(specDir, "README.md"),
+      previewSourcesPage("Delete"),
+    );
+    await fs.mkdir(path.join(root, ".product-doc"));
+    const writePage = `require("fs").writeFileSync(require("path").join(process.env.PRODUCT_DOC_OUT, "previews.html"), "")`;
+    await fs.writeFile(
+      path.join(root, ".product-doc", "previews.json"),
+      JSON.stringify({ build: `node -e '${writePage}'` }),
+    );
+    const server = assertStarted(
+      await startServer({ filePath: specDir, workspaceRoot: root }),
+    );
+    try {
+      const file = await fetch(`${server.url}/__diffmap/html/media/email.html`);
+      assert.equal(file.status, 200);
+      // The page's HTML runs without the viewer's origin, and reports its height so the frame fits it.
+      assert.match(
+        file.headers.get("content-security-policy") ?? "",
+        /^sandbox allow-scripts allow-forms;/,
+      );
+      const html = await file.text();
+      assert.match(html, /<p>Saved<\/p>/);
+      assert.match(html, /preview-size[\s\S]*<\/body>/);
+      const escaped = await fetch(
+        `${server.url}/__diffmap/html/%2e%2e%2f%2e%2e%2f%2e%2e%2fsecret.html`,
+      );
+      assert.equal(escaped.status, 404);
+
+      const { fingerprint } = await import("./preview/protocol.js");
+      const inline = await fetch(
+        `${server.url}/__diffmap/inline-html?hash=${fingerprint("<p>You're unsubscribed</p>")}`,
+      );
+      assert.equal(inline.status, 200);
+      assert.match(await inline.text(), /You're unsubscribed/);
+      const unknown = await fetch(
+        `${server.url}/__diffmap/inline-html?hash=00000000`,
+      );
+      assert.equal(unknown.status, 404);
+
+      // The fence becomes a preview file the build's usual glob finds; its imports still resolve from the spec's folder.
+      const generated = path.join(specDir, "inline-previews");
+      const [first] = (await fs.readdir(generated)).filter((name) =>
+        name.endsWith(".preview.tsx"),
+      );
+      const source = await fs.readFile(path.join(generated, first!), "utf8");
+      assert.match(source, /from "\.\.\/\.\/media\/Button"/);
+      assert.match(source, /export default \{\};/);
+
+      // Editing the fence replaces its file, so the old one doesn't linger in the build.
+      await fs.writeFile(
+        path.join(specDir, "README.md"),
+        previewSourcesPage("Delete all"),
+      );
+      let files: string[] = [];
+      for (let attempt = 0; attempt < 100; attempt++) {
+        files = (await fs.readdir(generated)).filter((name) =>
+          name.endsWith(".preview.tsx"),
+        );
+        if (files.length === 1 && files[0] !== first) break;
+        await delay(100);
+      }
+      assert.equal(files.length, 1);
+      assert.notEqual(files[0], first);
+    } finally {
+      await server.shutdown();
+      await waitForClosed(server);
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  },
+);

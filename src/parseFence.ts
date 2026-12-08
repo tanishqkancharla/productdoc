@@ -5,6 +5,7 @@ import {
   parseDiagramAnnotations,
   type DiagramAnnotation,
 } from "./diagramAnnotations.js";
+import { fingerprint } from "./preview/protocol.js";
 import { parseServiceDiagram, type ServicesParse } from "./services.js";
 
 export type Fence =
@@ -48,8 +49,12 @@ export type Fence =
     }
   | {
       kind: "preview";
-      /** Storybook story IDs, one per line. */
+      /** One preview per line: a preview file's export, a Storybook story ID, or an HTML file beside the spec. */
       stories: string[];
+      /** From ```html preview: HTML written in the page, shown in a sandboxed frame. */
+      inlineHtml?: string;
+      /** From ```tsx preview: a preview file written in the page. The preview build compiles it from `inlinePreviewFile`. */
+      inlineTsx?: { file: string; source: string };
       title: string | undefined;
       source: string;
     }
@@ -100,6 +105,35 @@ export function isPreviewRef(line: string) {
   );
 }
 
+/** `media/draft/email.html`: an HTML file beside the spec, shown as is in a sandboxed frame. Not a flow state: it has no play function. */
+export function isHtmlRef(line: string) {
+  return /^[^#\s:]+\.html?$/i.test(line);
+}
+
+/** Where `serve`, `validate`, and `share` write a ```tsx preview fence so the preview build compiles it: the `inline-previews` folder beside the spec, where the preview build's usual glob finds it, named by the fence's content. */
+export function inlinePreviewFile(source: string) {
+  return `inline-previews/${fingerprint(source)}.preview.tsx`;
+}
+
+/** The named exports of preview source, read without running it; each is one story. */
+function exportedNames(source: string) {
+  const names = [
+    ...source.matchAll(
+      /export\s+(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/g,
+    ),
+  ].map((match) => match[1]!);
+  for (const list of source.matchAll(/export\s*\{([^}]*)\}/g))
+    for (const item of list[1]!.split(",")) {
+      const name = item
+        .trim()
+        .split(/\s+as\s+/)
+        .at(-1);
+      if (name !== undefined && name !== "" && name !== "default")
+        names.push(name);
+    }
+  return names;
+}
+
 const fileRefPattern = /^(\d+):(\d+):(.+)$/;
 const diffPathPattern = /^diff:(.+)$/;
 
@@ -134,7 +168,26 @@ export function parseFence(
       source: trimmed,
       parsed: parseServiceDiagram(trimmed, diff),
     };
-  if (lang === "html") return { kind: "html", source: trimmed };
+  if (lang === "html")
+    return meta?.split(/\s+/).includes("preview") === true
+      ? {
+          kind: "preview",
+          stories: [],
+          inlineHtml: trimmed,
+          title,
+          source: trimmed,
+        }
+      : { kind: "html", source: trimmed };
+  if (lang === "tsx" && meta?.split(/\s+/).includes("preview") === true) {
+    const file = inlinePreviewFile(trimmed);
+    return {
+      kind: "preview",
+      stories: exportedNames(trimmed).map((name) => `${file}#${name}`),
+      inlineTsx: { file, source: trimmed },
+      title,
+      source: trimmed,
+    };
+  }
   if (lang === "callstack") return callStackFence(trimmed, highlights, title);
   if (lang === "preview")
     return {

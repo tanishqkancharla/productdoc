@@ -22,7 +22,12 @@ import {
 } from "./errors.js";
 import { GALLERY_LAYOUTS } from "./media.js";
 import { parseMermaidDiagram } from "./mermaid.js";
-import { isPreviewRef, parseFence, type Fence } from "./parseFence.js";
+import {
+  isHtmlRef,
+  isPreviewRef,
+  parseFence,
+  type Fence,
+} from "./parseFence.js";
 import { serviceAnnotations } from "./services.js";
 
 export type ViewerDocument = {
@@ -136,13 +141,22 @@ export function parseViewerDocument(source: string, path = "spec") {
       continue;
     }
     if (fence.kind === "preview") {
-      const invalid = fence.stories.find((story) => !isPreviewRef(story));
+      if (fence.inlineHtml !== undefined) continue;
+      if (fence.inlineTsx !== undefined && fence.stories.length === 0)
+        return new DiffmapAnnotationError({
+          reason:
+            'a tsx preview fence exports at least one story, as in a preview file: export const Primary = { args: { label: "Save" } }',
+          failureReason: "preview_story",
+        });
+      const invalid = fence.stories.find(
+        (story) => !isPreviewRef(story) && !isHtmlRef(story),
+      );
       if (fence.stories.length === 0 || invalid !== undefined)
         return new DiffmapAnnotationError({
           reason:
             invalid === undefined
-              ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, or a Storybook story ID"
-              : `preview "${invalid}" is neither a preview file's export, such as media/Button.preview.tsx#Primary, nor a Storybook story ID, such as design-button--primary`,
+              ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, or a Storybook story ID"
+              : `preview "${invalid}" is neither a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, nor a Storybook story ID, such as design-button--primary`,
           failureReason: "preview_story",
         });
       continue;

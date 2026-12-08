@@ -14,6 +14,7 @@ import {
   findPreviewBuild,
   previewPageUrl,
   runPreviewCommand,
+  writeInlinePreviews,
 } from "./previewBuild.js";
 import {
   DiffmapFileError,
@@ -22,7 +23,12 @@ import {
   failureReasons,
 } from "./errors.js";
 import { findPage, isMarkdownFile, type SpecPage } from "./spec.js";
-import { parseViewerDocument, type ViewerDocument } from "./parseViewer.js";
+import {
+  collectFences,
+  parseViewerDocument,
+  type ViewerDocument,
+} from "./parseViewer.js";
+import { fingerprint } from "./preview/protocol.js";
 import { parseSpec, readSpec } from "./readSpec.js";
 import {
   findUnlistedFiles,
@@ -221,6 +227,15 @@ export async function startServer(input: StartServerInput) {
     const next = await readSpec(filePath);
     const nextOutline =
       next instanceof Error ? next.message : pageOutline(next.spec.pages);
+    if (previewBuild !== undefined && !(next instanceof Error)) {
+      const pages = parseSpec(next);
+      // A new or edited ```tsx preview fence becomes a new file, which restarts the preview build.
+      if (!(pages instanceof Error))
+        await writeInlinePreviews(
+          specDir,
+          pages.map((page) => page.document),
+        ).catch(noop);
+    }
     if (nextOutline !== outline) {
       outline = nextOutline;
       messages = ["pages"];
@@ -437,6 +452,59 @@ export async function startServer(input: StartServerInput) {
       await sendFile(req, res, resolved);
       return;
     }
+    if (get && pathname.startsWith(HTML_PREVIEW_PATH)) {
+      let resolved: string;
+      try {
+        resolved = path.resolve(
+          specDir,
+          decodeURIComponent(pathname.slice(HTML_PREVIEW_PATH.length)),
+        );
+      } catch {
+        resolved = "";
+      }
+      if (!isServableMedia(resolved, [specDir])) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      res.setHeader("content-security-policy", HTML_PREVIEW_POLICY);
+      if (/\.html?$/i.test(resolved)) {
+        const html = await fs.readFile(resolved, "utf8").catch(() => undefined);
+        if (html === undefined) {
+          res.statusCode = 404;
+          res.end();
+          return;
+        }
+        sendHtmlPreview(res, html);
+        return;
+      }
+      await sendFile(req, res, resolved, { "cache-control": "no-cache" });
+      return;
+    }
+    if (get && pathname === "/__diffmap/inline-html") {
+      const wanted = requestUrl.searchParams.get("hash");
+      const current = await readSpec(filePath);
+      const pages = current instanceof Error ? current : parseSpec(current);
+      const html =
+        pages instanceof Error
+          ? undefined
+          : pages
+              .flatMap((page) => collectFences(page.document.nodes))
+              .flatMap((fence) =>
+                fence.kind === "preview" && fence.inlineHtml !== undefined
+                  ? [fence.inlineHtml]
+                  : [],
+              )
+              .find((source) => fingerprint(source) === wanted);
+      if (html === undefined) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      res.setHeader("content-security-policy", HTML_PREVIEW_POLICY);
+      sendHtmlPreview(res, html);
+      return;
+    }
     if (pathname.startsWith("/__diffmap")) {
       await handleDiffmapRequest({
         url,
@@ -550,6 +618,10 @@ export async function startServer(input: StartServerInput) {
       "out",
     );
     await fs.mkdir(previewOut);
+    await writeInlinePreviews(
+      specDir,
+      parsed.map((page) => page.document),
+    );
     startPreviewProcess();
     try {
       // A bundler's watch mode follows the files it already built, so a preview file added beside the spec needs a fresh start.
@@ -814,6 +886,30 @@ function sendIndex(
         // Vite's preload helper reads the nonce from this tag for the modules it preloads.
         `<link rel="alternate" type="text/markdown" href="${escapeHtml(pathname)}" />\n  <meta name="diffmap-reload-token" content="${reloadToken}" />\n  <meta property="csp-nonce" nonce="${nonce}" />\n  </head>`,
       ),
+  );
+}
+
+/** Where `serve` shows a file beside the spec, such as an HTML preview and the images it links, by its path from the spec. */
+const HTML_PREVIEW_PATH = "/__diffmap/html/";
+
+/**
+ * An HTML preview runs its own scripts as an opaque origin, apart from the viewer and `serve`'s routes,
+ * and only the viewer may frame it. The policy also covers the page opened on its own.
+ */
+const HTML_PREVIEW_POLICY =
+  "sandbox allow-scripts allow-forms; frame-ancestors 'self'";
+
+/** Reports the page's size to the viewer, which can't measure an opaque origin's frame. */
+const HTML_PREVIEW_SIZE_SCRIPT = `<script>(()=>{const r=document.documentElement;let l="";const s=()=>{const w=r.scrollWidth,h=Math.ceil(r.getBoundingClientRect().height),k=w+"x"+h;if(k===l)return;l=k;parent.postMessage({type:"preview-size",width:w,height:h},"*")};new ResizeObserver(s).observe(r);addEventListener("load",s);s()})()</script>`;
+
+function sendHtmlPreview(res: http.ServerResponse, html: string) {
+  res.statusCode = 200;
+  res.setHeader("content-type", "text/html; charset=utf-8");
+  res.setHeader("cache-control", "no-cache");
+  res.end(
+    /<\/body>/i.test(html)
+      ? html.replace(/<\/body>/i, `${HTML_PREVIEW_SIZE_SCRIPT}</body>`)
+      : `${html}${HTML_PREVIEW_SIZE_SCRIPT}`,
   );
 }
 

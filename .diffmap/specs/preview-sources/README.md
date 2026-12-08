@@ -46,7 +46,7 @@ https://stripe.com/pricing
 
 ## Build order
 
-1. ✅ The preview build contract, hosted by `serve` and checked by `validate`. This removes the portal workaround and the per-app setup. Built, not released yet.
-2. Live previews on shared links.
-3. HTML files and inline previews.
+1. ✅ The preview build contract, hosted by `serve` and checked by `validate`. This removes the portal workaround and the per-app setup. Released in 0.19.0.
+2. ✅ Live previews on shared links. Released in 0.20.0.
+3. ✅ HTML files and inline previews. Built, not released yet.
 4. URLs: your dev app first, then other sites.

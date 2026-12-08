@@ -62,7 +62,13 @@ export function Fence(props: { fence: FenceModel } & SourceNavigation) {
       />
     );
   if (fence.kind === "preview")
-    return <PreviewBlock stories={fence.stories} title={fence.title} />;
+    return (
+      <PreviewBlock
+        stories={fence.stories}
+        inlineHtml={fence.inlineHtml}
+        title={fence.title}
+      />
+    );
   if (fence.kind === "flow")
     return <FlowBlock states={fence.states} title={fence.title} />;
   if (fence.kind === "diff") {
