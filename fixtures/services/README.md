@@ -1,6 +1,10 @@
 # Animated service diagrams
 
-A `services` fence declares services, their state, and their sub-services, then replays the events they send each other one step at a time. Press **Play**, or step with the arrow buttons or ← and →. Click a segment in the progress bar to jump to a step.
+A `services` fence declares services, their state, and their sub-services, then replays the events they send each other one step at a time.
+
+- Press **Play** to replay the flow.
+- Step with the arrow buttons or ← and →.
+- Click a segment in the progress bar to jump to a step.
 
 A step's events travel one after another, in the order written. The step's state updates land when the last one arrives, and the changed values stay highlighted until the next step. A step can put notes beside its events, its changed state, and its services to explain them. Service names and state keys with a dotted underline have a description; hover or focus them to read it.
 

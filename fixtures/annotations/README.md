@@ -1,10 +1,8 @@
 # Source annotations
 
-Click a linked stack line to inspect its source changes. Use Tab and Enter to navigate with the keyboard.
-
 ## Show the open path in the source header
 
-Commit c66b4a9 replaced the panel's "Source file" label with the open path and a one-line pin. It touched several files:
+Commit c66b4a9 replaced the panel's "Source file" label with the open path and a one-line pin. Click a linked stack line to inspect its source changes, or use Tab and Enter. The commit touched several files:
 
 ```changes
 c66b4a9
@@ -21,9 +19,7 @@ c66b4a9
  └── pierreDiffOptions  # hide Pierre's header when the path shows [[c66b4a9:src/viewer/SourceDiffPanel.tsx#L147-L150]]
 ```
 
-The first row links unchanged context in the same commit. The helper rows link two files; select either change above the source viewer to move between them. The removed label has no link because deleted lines cannot be referenced.
-
-The header renders the path where the label used to be:
+The first row links unchanged context in the same commit. The helper rows link two files; select either change above the source viewer to move between them. The removed label has no link because deleted lines cannot be referenced. The header renders the path where the label used to be:
 
 ```callstack
  SourceDiffPanel

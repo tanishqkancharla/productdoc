@@ -1,6 +1,10 @@
 # Diagram diffs
 
-Add `diff` after `mermaid` or `services` to mark what a change adds and removes. Start each line with `-` for Today only, `+` for Proposed only, or a space for both, the same as a call stack diff.
+Add `diff` after `mermaid` or `services` to mark what a change adds and removes. Use the same line prefixes as a call stack diff:
+
+- `-` for Today only.
+- `+` for Proposed only.
+- A space for both.
 
 ## Flowchart
 

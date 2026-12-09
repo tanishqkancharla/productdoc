@@ -1,12 +1,6 @@
 # Spec fixture
 
-## Problem overview
-
-Specs lived as markdown files with no local page, so mermaid, call stacks, and diff previews were hard to read. Prose may name paths such as `{workspace}/.halo/extensions/<id>/`.
-
-## Solution overview
-
-`pnpm exec diffmap` serves the spec with the same Maui page as a code walkthrough. The spec keeps its own section shape. The author writes the markdown, diffmap renders it locally, and the implementer reads that page.
+Specs lived as markdown files with no local page, so mermaid, call stacks, and diff previews were hard to read. `pnpm exec diffmap` serves the spec with the same Maui page as a code walkthrough, keeping its section shape and prose paths such as `{workspace}/.halo/extensions/<id>/`.
 
 ```mermaid
 flowchart TD
@@ -27,13 +21,9 @@ flowchart TD
 
 ### Phase 1: Serve the spec file
 
-**Today**
-
-The CLI only serves walkthroughs. `startServer` writes walkthrough HTML, so a spec has no page.
-
-**Proposed**
-
-Point the CLI at a spec path and have `startServer` build the Vite page instead. A `pnpm spec` alias runs the same CLI, and generate-diffmap serves `specs/<name>.md` after writing it.
+| Today                                                                                           | Proposed                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The CLI only serves walkthroughs. `startServer` writes walkthrough HTML, so a spec has no page. | Point the CLI at a spec path and have `startServer` build the Vite page instead. A `pnpm spec` alias runs the same CLI, and generate-diffmap serves `specs/<name>.md` after writing it. |
 
 Serving starts in `startServer`. Today it reads the file as a walkthrough and writes static HTML. Instead, it creates a Vite server that renders any markdown file with the Maui page, and requests flow through the same handler as before:
 

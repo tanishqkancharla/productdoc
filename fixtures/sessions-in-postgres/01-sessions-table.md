@@ -2,13 +2,9 @@
 
 The [cover](README.md) explains why sessions move out of memory. This phase only adds the table they move to.
 
-**Today**
-
-Postgres has no table for sessions.
-
-**Proposed**
-
-A `sessions` table holds one row per signed-in browser.
+| Today                               | Proposed                                                |
+| ----------------------------------- | ------------------------------------------------------- |
+| Postgres has no table for sessions. | A `sessions` table holds one row per signed-in browser. |
 
 ```sql
 create table sessions (

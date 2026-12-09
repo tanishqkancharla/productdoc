@@ -21,6 +21,7 @@ A request to explain, plan, or review does not authorize implementing a proposal
 ## General principles
 
 - **Make the document visual first.** Use a diagram, code block, or UI preview wherever the reader would otherwise piece a flow together from paragraphs, and use a list when the content is already a simple sequence.
+- **Keep prose to one short paragraph at a time.** Write 2–3 sentences to frame an idea, then let the next block carry the detail instead of writing back-to-back prose paragraphs (headings and dividers do not break up prose). Put "today vs. proposed" changes in a `diff` block (`mermaid diff`, `services diff`, `callstack`, or `diff` code), attach caveats and file links to blocks with `// [!note]`, `>` step notes, or `%% ref` links, list flat constraints as short bullets, and keep tables for compact values rather than sentences or long source paths.
 - **Keep pages short: roughly one screen per page, with minimal scrolling.** Keep pages short by letting diagrams, previews, code, and numbered flows carry the detail and splitting distinct flows onto separate pages—never by writing clipped sentence fragments.
 - **Write for a reader who has seen only their own messages.** Explain what happens and why in full, simple sentences, and define each term where you first use it.
 - **Show things from the end user's point of view.** For an app, that is the screens and states a person sees. For a library, CLI, or API, it is the calls and results a developer writes.
@@ -35,11 +36,11 @@ A request to explain, plan, or review does not authorize implementing a proposal
 Default structure for planning documents:
 
 - **Cover (`README.md`)**
-  - **Intro paragraphs:** explain the problem and the constraints the design must meet, then what is being built, with visual mocks or media if possible, and high-level tradeoffs. When the work includes UI, set up the preview component (`npx product-doc@latest guide previews`) and render visual mocks with `preview` or `flow` blocks.
+  - **Intro:** explain the problem and what is being built, then show a visual mock, diagram, or example before listing key constraints or tradeoffs. When the work includes UI, set up the preview component (`npx product-doc@latest guide previews`) and render visual mocks with `preview` or `flow` blocks.
   - **Implementation section:** explain how it will be implemented, followed by a bulleted list of the phase pages (planned MVP-first, starting from the smallest usable end-user outcome), one bullet per phase with its link and one sentence on what it adds. Include brief pseudocode if helpful.
 - **Phase pages (`01-<slug>.md`, `02-<slug>.md`, …)**
   - **Title heading:** short, literal phase title (`# Phase 1: Sign in`), plain when planned, `⏳` in progress, and `✅` done.
-  - **Intro:** the problem this phase solves and why it comes now, then how things work today and what changes.
+  - **Intro:** the problem this phase solves and why it comes now; let the diff diagram below show how things work today and what changes.
   - **Media:** ideally a diff form, such as an interactive `services diff` or `callstack` diff, showing how the phase works.
   - **Phase goals:** the end-user flows that are the goal of this phase (including key failure or recovery paths), under the heading `## Phase goals`. Write each goal as what the end user does and sees, because that is what the reader already understands. Attach media to each goal in the end user's own medium: for an app, an interactive `flow` or `preview` block with real or mock React components (`npx product-doc@latest guide previews`); for a library or API, the code a developer writes and the result it returns; for a CLI, the command and its output. When the real interface does not exist yet, write the proposed calls in the style of the repo's existing code and tests.
 
@@ -48,7 +49,7 @@ Default structure for planning documents:
 Default structure for explanation documents:
 
 - **Cover (`README.md`)**
-  - **Intro paragraphs:** what the system does for its end user, and the question this document answers. Include a visual of the system if one helps, such as a UI preview, screenshot, or example code.
+  - **Intro:** what the system does for its end user, and the question this document answers. Follow with a visual of the system if one helps, such as a UI preview, screenshot, diagram, or example code.
   - **Pages section:** a bulleted list linking each page, with one sentence on what it explains.
 - **Pages (`01-<slug>.md`, …), one per flow or part of the system**
   - **Intro:** brief, simple explanation of what this part does and why it matters to the user.
@@ -63,7 +64,7 @@ Default structure for review documents:
 
 - **Cover (`README.md`)**
   - **Before and after:** a screenshot of the old UI followed by a live `preview` / `flow` block of the new one, or code of the change, first thing on the page.
-  - **Intro paragraphs:** what changed for the end user, and why.
+  - **Intro:** what changed for the end user, and why.
   - **Pages section:** a bulleted list linking each page for an affected flow, with one sentence on what changed.
 - **Pages (`01-<slug>.md`, …), one per affected flow**
   - **Intro:** brief, simple explanation of how the flow worked before, and what changed.

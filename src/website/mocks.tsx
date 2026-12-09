@@ -198,17 +198,12 @@ const pagesSpec: SpecNav = {
 };
 const pageDoc = `# The sign-in page
 
+| Button | What it does |
+| --- | --- |
+| Continue with Google | Sends people to Google, then back to Notely. |
+| Sign in | Works as before, with an email and password. |
+
 A Continue with Google button sits above the email and password fields.
-
-## Buttons
-
-### Continue with Google
-
-Sends people to Google, then back to Notely.
-
-### Sign in
-
-Works as before, with an email and password.
 `;
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -1,14 +1,6 @@
 # Spec then implement
 
-A fixture for a living spec: one phase landed, one still planned.
-
-## Problem overview
-
-Readers need one page that shows what already shipped and what is still proposed.
-
-## Solution overview
-
-Keep both phases in the same file. The spec renders as a local page; when Phase 1 lands, the same page updates to show it. The landed phase links its commit. The planned phase is a call stack only.
+Readers need one page that shows what already shipped and what is still proposed. This living spec keeps both phases in the same file and renders as a local page. The landed phase links its commit; the planned phase is a call stack only.
 
 ```mermaid
 flowchart TD
@@ -30,13 +22,9 @@ flowchart TD
 
 ### ✅ Phase 1: Link from prose
 
-**Today**
-
-References only work in call stacks and Mermaid. A `[[path]]` in a paragraph renders as plain text.
-
-**Proposed**
-
-Split references out of prose text and render each one as clickable inline code, so a paragraph can open the source panel too.
+| Today                                                                                               | Proposed                                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| References only work in call stacks and Mermaid. A `[[path]]` in a paragraph renders as plain text. | Split references out of prose text and render each one as clickable inline code, so a paragraph can open the source panel too. |
 
 ```changes
 6e4b5d3
@@ -69,13 +57,9 @@ The page renders each reference node as a button around inline code:
 
 ### Phase 2: Show the commit in the label
 
-**Today**
-
-A prose reference shows the file name and fragment. A commit reference looks the same as a current-file reference.
-
-**Proposed**
-
-Prefix the label with the short commit SHA so readers can tell landed changes from current files. Uncommitted references keep the plain label.
+| Today                                                                                                              | Proposed                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| A prose reference shows the file name and fragment. A commit reference looks the same as a current-file reference. | Prefix the label with the short commit SHA so readers can tell landed changes from current files. Uncommitted references keep the plain label. |
 
 The label is built where the reference node is created. `proseText` passes the commit to a new `referenceLabel` option, and the renderer is untouched:
 
