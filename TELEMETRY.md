@@ -23,10 +23,11 @@ This identifies runtime usage, not proof of skill installation, automatic activa
 
 ## CLI events
 
-| Event          | When                          | Properties                                                                                                                                                                                                                                                                     |
-| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command_run`  | Any command runs              | `command`: `serve`, `validate`, `share`, `guide`, `list`, or `update`                                                                                                                                                                                                          |
-| `serve_result` | `serve` has started or failed | `ok`; on failure, `error`: the error's type, such as `DiffmapFileError`, and `reason`: a code for what went wrong (see below); on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use |
+| Event          | When                           | Properties                                                                                                                                                                                                                                                                     |
+| -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `command_run`  | Any command runs               | `command`: `serve`, `validate`, `share`, `login`, `logout`, `guide`, `list`, or `update`                                                                                                                                                                                       |
+| `serve_result` | `serve` has started or failed  | `ok`; on failure, `error`: the error's type, such as `DiffmapFileError`, and `reason`: a code for what went wrong (see below); on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use |
+| `share_result` | `share` has finished or failed | `operation`: `share` or `stop`, and `ok`; on failure, `error`: the error's type, such as `ProductdocRequestError`, and `reason`: a code for what went wrong (see below); on a successful `share`, `pages` and `media`: how many pages and media files were uploaded            |
 
 ## Viewer events
 
@@ -59,7 +60,9 @@ While `serve` runs, the local viewer reports these to its own `serve` process, w
 | `removed_fence`, `code_notes`, `preview_story`, `flow`, `changes_rev`, `changes_duplicate`, `mermaid_reference`, `reference_syntax`, `symbol_with_commit`, `line_range` | A fence, note, or reference in the spec is invalid                          |
 | `bad_rev`, `commit_missing`, `git_missing`, `git_failed`, `file_missing_at_rev`, `binary_at_rev`, `line_past_end`, `changes_file_unchanged`, `path_escapes`             | A commit or file the spec names doesn't match the repository, or git failed |
 | `viewer_not_built`, `port_in_use`, `listen_failed`, `registry`, `no_page`, `preview_build`                                                                              | The server couldn't start, or the page doesn't exist                        |
-| `unreachable`                                                                                                                                                           | The viewer couldn't reach `serve`                                           |
+| `not_allowed`, `unauthenticated`, `rate_limited`, `request_failed`, `auth_cancelled`, `auth_expired`, `auth_failed`                                                     | Sharing sign-in or upload was rejected or failed on productdoc.dev          |
+| `not_shared`, `dev_app_preview`, `missing_media`, `privacy_blocked`, `too_large`                                                                                        | Sharing stopped locally before uploading or stopping a link                 |
+| `unreachable`                                                                                                                                                           | The viewer couldn't reach `serve`, or the CLI couldn't reach productdoc.dev |
 | `other`                                                                                                                                                                 | Anything else; `source` and `excerpt` errors always send this for now       |
 
 The CLI events are sent from [`src/telemetry.ts`](src/telemetry.ts) and [`src/cli.ts`](src/cli.ts); the viewer events are listed in `viewerEventSchema` in [`src/serve.ts`](src/serve.ts).

@@ -393,7 +393,7 @@ async function requireUser(context: Context) {
   if (!(await canPublish(context.env, session.user)))
     return problem(
       403,
-      "Sharing to productdoc.dev isn't open to this account.",
+      "Sharing to productdoc.dev is in beta and isn't open to this account yet. To request access, comment on https://github.com/tanishqkancharla/productdoc/issues/63, DM @tanishqk on X, or email tanishqkancharla3@gmail.com.",
     );
   return session.user;
 }

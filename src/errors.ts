@@ -44,15 +44,37 @@ export const failureReasons = [
   "listen_failed",
   "no_page",
   "preview_build",
-  // The viewer could not reach `serve`
+  // DiffmapShareError, ProductdocAuthError, ProductdocRequestError
+  "not_allowed",
+  "unauthenticated",
+  "rate_limited",
+  "request_failed",
+  "auth_cancelled",
+  "auth_expired",
+  "auth_failed",
+  "not_shared",
+  "dev_app_preview",
+  "missing_media",
+  "privacy_blocked",
+  "too_large",
+  // The viewer or CLI could not reach the server
   "unreachable",
   "other",
 ] as const;
 export type FailureReason = (typeof failureReasons)[number];
 
-/** The failure reason an error carries, or the file system's code for a file error. */
+/** The failure reason an error carries, or the file system's or HTTP status's code. */
 export function failureReason(error: Error): FailureReason {
-  if ("failureReason" in error) return error.failureReason as FailureReason;
+  if ("failureReason" in error && typeof error.failureReason === "string")
+    return error.failureReason as FailureReason;
+  if (error instanceof ProductdocRequestError) {
+    if (error.status === 0) return "unreachable";
+    if (error.status === 401) return "unauthenticated";
+    if (error.status === 403) return "not_allowed";
+    if (error.status === 404) return "not_found";
+    if (error.status === 429) return "rate_limited";
+    return "request_failed";
+  }
   if (DiffmapFileError.is(error)) {
     const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ENOENT" || code === "ENOTDIR") return "not_found";
@@ -171,12 +193,32 @@ export class DiffmapDefinitionError extends errore.createTaggedError({
 export class DiffmapShareError extends errore.createTaggedError({
   name: "DiffmapShareError",
   message: "product-doc share failed: $reason",
-}) {}
+}) {
+  readonly failureReason: FailureReason;
+  constructor(args: {
+    reason: string;
+    failureReason?: FailureReason;
+    cause?: unknown;
+  }) {
+    super(args);
+    this.failureReason = args.failureReason ?? "other";
+  }
+}
 
 export class ProductdocAuthError extends errore.createTaggedError({
   name: "ProductdocAuthError",
   message: "product-doc sign-in failed: $reason",
-}) {}
+}) {
+  readonly failureReason: FailureReason;
+  constructor(args: {
+    reason: string;
+    failureReason?: FailureReason;
+    cause?: unknown;
+  }) {
+    super(args);
+    this.failureReason = args.failureReason ?? "auth_failed";
+  }
+}
 
 export class ProductdocRequestError extends errore.createTaggedError({
   name: "ProductdocRequestError",

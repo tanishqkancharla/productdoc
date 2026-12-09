@@ -105,6 +105,7 @@ export async function stopSharing(input: {
   if (linkFile === undefined) {
     return new DiffmapShareError({
       reason: `${path.relative(process.cwd(), linkPath) || LINK_FILE} has no link, so this document isn't shared from this folder`,
+      failureReason: "not_shared",
     });
   }
   const token = await signedIn(input.origin, input.log);
@@ -125,7 +126,10 @@ async function signedIn(origin: string, log: Log) {
   const fresh = await savedToken(origin);
   return (
     fresh ??
-    new DiffmapShareError({ reason: "the sign-in didn't save a token" })
+    new DiffmapShareError({
+      reason: "the sign-in didn't save a token",
+      failureReason: "auth_failed",
+    })
   );
 }
 
@@ -173,6 +177,7 @@ async function bundleDocument(input: {
         if (url !== undefined)
           return new DiffmapShareError({
             reason: `${page.file} previews ${url}, a dev app on this machine that a shared link can't reach. Nothing was uploaded. Replace the line with the same page on a hosted preview of the app, such as the branch's preview deployment, when the repo has one; otherwise write a preview file beside the spec that renders that page with fixed data and use its export. Check it with serve, then share again. \`npx product-doc@latest guide previews\` shows how`,
+            failureReason: "dev_app_preview",
           });
       }
   for (const page of pages) {
@@ -187,6 +192,7 @@ async function bundleDocument(input: {
       if (media === undefined) {
         return new DiffmapShareError({
           reason: `${page.file} shows ${src}, which doesn't exist`,
+          failureReason: "missing_media",
         });
       }
       manifest.media[name] = add(name, media, mediaType(name));
@@ -245,6 +251,7 @@ async function bundleDocument(input: {
     if (reason !== undefined) {
       return new DiffmapShareError({
         reason: `${relative} would be shared, but ${reason}. Nothing was uploaded. Remove it from the document, or check it and share again with --allow ${relative}`,
+        failureReason: "privacy_blocked",
       });
     }
   }
@@ -254,6 +261,7 @@ async function bundleDocument(input: {
     if (blob.size > LIMITS.fileBytes) {
       return new DiffmapShareError({
         reason: `${blob.label} is ${megabytes(blob.size)}, over the ${megabytes(LIMITS.fileBytes)} limit for one file. Nothing was uploaded. Make it smaller and share again`,
+        failureReason: "too_large",
       });
     }
   }
@@ -261,6 +269,7 @@ async function bundleDocument(input: {
   if (total > LIMITS.versionBytes) {
     return new DiffmapShareError({
       reason: `the document is ${megabytes(total)}, over the ${megabytes(LIMITS.versionBytes)} limit. Nothing was uploaded`,
+      failureReason: "too_large",
     });
   }
 
@@ -322,6 +331,7 @@ async function bundlePreviews(
         if (reason !== undefined)
           return new DiffmapShareError({
             reason: `the preview build's ${name} would be shared, but ${reason}. Nothing was uploaded. The build may inline an environment value, such as a VITE_ variable; keep it out of the preview build and share again`,
+            failureReason: "privacy_blocked",
           });
       }
       files[name] = add(

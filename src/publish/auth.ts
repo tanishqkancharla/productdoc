@@ -112,16 +112,19 @@ export async function login(input: {
       return new ProductdocAuthError({
         reason:
           "the sign-in was cancelled on productdoc.dev. Nothing was shared",
+        failureReason: "auth_cancelled",
       });
     }
     if (body.error === "expired_token") break;
     return new ProductdocAuthError({
       reason: `productdoc.dev answered ${String(body.error)}`,
+      failureReason: "auth_failed",
     });
   }
   return new ProductdocAuthError({
     reason:
       "nobody approved the sign-in within 10 minutes, so nothing was shared. Run the command again for a new link",
+    failureReason: "auth_expired",
   });
 }
 
@@ -159,6 +162,7 @@ async function postJson(url: string, body: unknown) {
     (cause: unknown) =>
       new ProductdocAuthError({
         reason: `${new URL(url).host} can't be reached`,
+        failureReason: "unreachable",
         cause,
       }),
   );

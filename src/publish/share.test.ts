@@ -7,7 +7,11 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
+import { handleDocuments } from "../cloud/documents.js";
+import type { Auth } from "../cloud/auth.js";
+import type { Env } from "../cloud/env.js";
 import { parseManifest, type Manifest } from "../cloud/protocol.js";
+import { failureReason } from "../errors.js";
 import { secretReason } from "./secrets.js";
 import { shareDocument, stopSharing } from "./share.js";
 
@@ -397,9 +401,85 @@ test("share stops on a dev app's URL, which a shared link can't reach", async (t
     log: () => {},
   });
   assert.ok(shared instanceof Error);
+  assert.equal(failureReason(shared), "dev_app_preview");
   assert.match(
     shared.message,
     /previews http:\/\/localhost:3000\/settings, a dev app .*hosted preview of the app.*otherwise write a preview file/,
   );
   assert.equal(api.requests.filter((r) => r.startsWith("PUT")).length, 0);
+});
+
+test("non-allowlisted account gets the beta access refusal with contact options and not_allowed reason", async (t) => {
+  const { root, spec } = await specRepo();
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      void (async () => {
+        const origin = `http://${req.headers.host ?? "127.0.0.1"}`;
+        const url = new URL(req.url ?? "/", origin);
+        const body = Buffer.concat(chunks);
+        const request = new Request(url, {
+          method: req.method,
+          headers: req.headers as HeadersInit,
+          body:
+            req.method === "GET" || req.method === "HEAD" ? undefined : body,
+        });
+        const env = {
+          DB: {
+            prepare: () => ({
+              bind: () => ({
+                first: async () => JSON.parse("null") as unknown,
+              }),
+            }),
+          },
+        } as unknown as Env;
+        const auth = {
+          api: {
+            getSession: async () => ({
+              user: {
+                id: "u1",
+                email: "outside@example.com",
+                emailVerified: true,
+              },
+            }),
+          },
+        } as unknown as Auth;
+        const parts = url.pathname.split("/").filter(Boolean).slice(2);
+        const response = await handleDocuments(
+          { env, auth, request, origin },
+          parts,
+        );
+        res.writeHead(response?.status ?? 404, {
+          "Content-Type": "application/json",
+        });
+        res.end(response === undefined ? "{}" : await response.text());
+      })();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string")
+    throw new Error("no port");
+  const origin = `http://127.0.0.1:${String(address.port)}`;
+  process.env.PRODUCTDOC_TOKEN = "test-token";
+  t.after(async () => {
+    delete process.env.PRODUCTDOC_TOKEN;
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  const refused = await shareDocument({
+    dir: spec,
+    workspaceRoot: root,
+    origin,
+    allow: [],
+    log: () => {},
+  });
+  assert.ok(refused instanceof Error);
+  assert.equal(failureReason(refused), "not_allowed");
+  assert.equal(
+    refused.message,
+    "Sharing to productdoc.dev is in beta and isn't open to this account yet. To request access, comment on https://github.com/tanishqkancharla/productdoc/issues/63, DM @tanishqk on X, or email tanishqkancharla3@gmail.com.",
+  );
 });

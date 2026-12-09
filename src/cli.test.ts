@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs/promises";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import test from "node:test";
+import type { Auth } from "./cloud/auth.js";
+import { handleDocuments } from "./cloud/documents.js";
+import type { Env } from "./cloud/env.js";
 
 const execFileAsync = promisify(execFile);
 const srcDir = fileURLToPath(new URL(".", import.meta.url));
@@ -465,3 +469,265 @@ test("product-doc validate checks specs without starting a server", async () => 
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test(
+  "CLI share prints the server refusal verbatim and reports anonymous share_result outcomes",
+  { timeout: 60_000 },
+  async () => {
+    const dir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "productdoc-share-cli-"),
+    );
+    const spec = path.join(dir, "spec");
+    await fs.mkdir(spec, { recursive: true });
+    await fs.writeFile(
+      path.join(spec, "README.md"),
+      "# Secret spec title\n\n![Shot](shot.png)\n",
+    );
+    await fs.writeFile(
+      path.join(spec, "shot.png"),
+      Buffer.from([137, 80, 78, 71]),
+    );
+
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      XDG_CONFIG_HOME: dir,
+      PRODUCTDOC_TOKEN: "test-token-secret",
+    };
+    for (const key of [
+      "DO_NOT_TRACK",
+      "DIFFMAP_TELEMETRY",
+      "DIFFMAP_DEV",
+      "CI",
+      "DIFFMAP_PRODUCT",
+    ])
+      delete env[key];
+
+    const preload = `data:text/javascript,${encodeURIComponent(`
+    import https from "node:https";
+    import { EventEmitter } from "node:events";
+    https.request = () => {
+      const request = new EventEmitter();
+      request.end = body => {
+        process.stderr.write("TELEMETRY:" + body + "\\n");
+        queueMicrotask(() => request.emit("close"));
+      };
+      return request;
+    };
+  `)}`;
+    type Event = {
+      event: string;
+      properties: Record<string, unknown>;
+    };
+    const eventsFrom = (stderr: string): Event[] =>
+      stderr
+        .split("\n")
+        .filter((line) => line.startsWith("TELEMETRY:"))
+        .map((line) => JSON.parse(line.slice("TELEMETRY:".length)) as Event);
+
+    let mode: "refuse" | "allow" = "refuse";
+    const server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        void (async () => {
+          const origin = `http://${req.headers.host ?? "127.0.0.1"}`;
+          const url = new URL(req.url ?? "/", origin);
+          if (mode === "refuse") {
+            const request = new Request(url, {
+              method: req.method,
+              headers: req.headers as HeadersInit,
+              body:
+                req.method === "GET" || req.method === "HEAD"
+                  ? undefined
+                  : Buffer.concat(chunks),
+            });
+            const cloudEnv = {
+              DB: {
+                prepare: () => ({
+                  bind: () => ({
+                    first: async () => JSON.parse("null") as unknown,
+                  }),
+                }),
+              },
+            } as unknown as Env;
+            const auth = {
+              api: {
+                getSession: async () => ({
+                  user: {
+                    id: "u1",
+                    email: "private-user@example.com",
+                    emailVerified: true,
+                  },
+                }),
+              },
+            } as unknown as Auth;
+            const response = await handleDocuments(
+              { env: cloudEnv, auth, request, origin },
+              url.pathname.split("/").filter(Boolean).slice(2),
+            );
+            res.writeHead(response?.status ?? 404, {
+              "Content-Type": "application/json",
+            });
+            res.end(response === undefined ? "{}" : await response.text());
+            return;
+          }
+          const send = (status: number, value: unknown) => {
+            res.writeHead(status, { "Content-Type": "application/json" });
+            res.end(JSON.stringify(value));
+          };
+          const parts = url.pathname.split("/").filter(Boolean);
+          if (req.method === "POST" && url.pathname === "/api/documents")
+            return send(201, { id: "doc0000001" });
+          if (req.method === "POST" && parts[3] === "missing")
+            return send(200, { missing: [] });
+          if (req.method === "POST" && parts[3] === "versions")
+            return send(201, { n: 1, link: `${origin}/d/doc0000001` });
+          if (req.method === "DELETE" && parts[2] === "doc0000001")
+            return send(200, { stopped: true });
+          return send(404, { error: "Not found" });
+        })();
+      });
+    });
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    if (address === null || typeof address === "string")
+      throw new Error("no port");
+    const origin = `http://127.0.0.1:${String(address.port)}`;
+
+    const runShare = async (args: string[]) => {
+      try {
+        const result = await execFileAsync(
+          process.execPath,
+          ["--import", preload, binPath, "share", ...args],
+          {
+            cwd: dir,
+            env: { ...env, PRODUCTDOC_ORIGIN: origin },
+            timeout: 15_000,
+          },
+        );
+        return {
+          exitCode: 0,
+          stdout: result.stdout,
+          stderr: result.stderr,
+          events: eventsFrom(result.stderr),
+        };
+      } catch (cause) {
+        const err = cause as {
+          code?: number;
+          stdout?: string;
+          stderr?: string;
+        };
+        const stderr = err.stderr ?? "";
+        return {
+          exitCode: err.code,
+          stdout: err.stdout ?? "",
+          stderr,
+          events: eventsFrom(stderr),
+        };
+      }
+    };
+
+    try {
+      // 1. Refused account: CLI prints the Worker's beta message verbatim and logs not_allowed.
+      const refused = await runShare([spec]);
+      assert.equal(refused.exitCode, 1);
+      assert.match(
+        refused.stdout + refused.stderr,
+        /Sharing to productdoc\.dev is in beta and isn't open to this account yet\. To request access, comment on https:\/\/github\.com\/tanishqkancharla\/productdoc\/issues\/63, DM @tanishqk on X, or email tanishqkancharla3@gmail\.com\./,
+      );
+      assert.deepEqual(
+        refused.events.map((event) => event.event),
+        ["command_run", "share_result"],
+      );
+      assert.equal(
+        refused.events[0]?.properties.run_id,
+        refused.events[1]?.properties.run_id,
+      );
+      assert.deepEqual(
+        {
+          operation: refused.events[1]?.properties.operation,
+          ok: refused.events[1]?.properties.ok,
+          error: refused.events[1]?.properties.error,
+          reason: refused.events[1]?.properties.reason,
+        },
+        {
+          operation: "share",
+          ok: false,
+          error: "ProductdocRequestError",
+          reason: "not_allowed",
+        },
+      );
+      const refusedSerialized = JSON.stringify(refused.events);
+      for (const secret of [
+        dir,
+        "Secret spec title",
+        "test-token-secret",
+        "private-user@example.com",
+        "issues/63",
+      ])
+        assert.ok(!refusedSerialized.includes(secret), refusedSerialized);
+
+      // 2. Stopping an unshared folder reports operation: "stop" and reason: "not_shared".
+      const notShared = await runShare([spec, "--stop"]);
+      assert.equal(notShared.exitCode, 1);
+      assert.deepEqual(
+        {
+          operation: notShared.events[1]?.properties.operation,
+          ok: notShared.events[1]?.properties.ok,
+          error: notShared.events[1]?.properties.error,
+          reason: notShared.events[1]?.properties.reason,
+        },
+        {
+          operation: "stop",
+          ok: false,
+          error: "DiffmapShareError",
+          reason: "not_shared",
+        },
+      );
+
+      // 3. Successful share reports counts only (no link, ID, title, or paths).
+      mode = "allow";
+      const shared = await runShare([spec]);
+      assert.equal(shared.exitCode, 0, shared.stderr);
+      assert.deepEqual(
+        {
+          operation: shared.events[1]?.properties.operation,
+          ok: shared.events[1]?.properties.ok,
+          pages: shared.events[1]?.properties.pages,
+          media: shared.events[1]?.properties.media,
+        },
+        {
+          operation: "share",
+          ok: true,
+          pages: 1,
+          media: 1,
+        },
+      );
+      const sharedSerialized = JSON.stringify(shared.events);
+      for (const secret of [dir, "Secret spec title", "doc0000001", origin])
+        assert.ok(!sharedSerialized.includes(secret), sharedSerialized);
+
+      // 4. Successful stop reports operation: "stop", ok: true.
+      const stopped = await runShare([spec, "--stop"]);
+      assert.equal(stopped.exitCode, 0, stopped.stderr);
+      assert.deepEqual(
+        {
+          operation: stopped.events[1]?.properties.operation,
+          ok: stopped.events[1]?.properties.ok,
+          pages: stopped.events[1]?.properties.pages,
+        },
+        {
+          operation: "stop",
+          ok: true,
+          pages: undefined,
+        },
+      );
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  },
+);

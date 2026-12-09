@@ -238,11 +238,12 @@ cli
     ],
     async run(c) {
       trackCommand("share");
+      const operation = c.options.stop === true ? "stop" : "share";
       const dir = resolveFromInvokeCwd(c.args.file);
       const { productdocOrigin } = await import("./publish/auth.js");
       const { shareDocument, stopSharing } = await import("./publish/share.js");
       const result =
-        c.options.stop === true
+        operation === "stop"
           ? await stopSharing({
               dir,
               origin: productdocOrigin(),
@@ -257,8 +258,22 @@ cli
               ),
               log: progress,
             });
-      if (result instanceof Error)
+      if (result instanceof Error) {
+        track("share_result", {
+          operation,
+          ok: false,
+          error: result.name,
+          reason: failureReason(result),
+        });
         return c.error({ code: "DIFFMAP", message: result.message });
+      }
+      track("share_result", {
+        operation,
+        ok: true,
+        ...("pages" in result
+          ? { pages: result.pages, media: result.media }
+          : {}),
+      });
       return c.ok(result);
     },
   })
