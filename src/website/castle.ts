@@ -23,13 +23,16 @@ void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Positi
 // color fringes, and lit along the edge, the way Aave builds its glass.
 const COMPOSE_FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uSky, uCastle; uniform vec2 uRes, uSkyShift, uCastleShift;
+uniform sampler2D uSky, uCastle; uniform vec2 uRes, uSkyShift, uCastleShift, uBleed;
 uniform vec4 uLens; uniform float uRadius, uFrost, uDpr, uBend, uDepth, uRim, uFringe, uShow;
 out vec4 o;
 vec3 paint(vec2 px){
   // Under the pointer the castle drifts further than the sky, for depth.
-  vec4 c=texture(uCastle,clamp((px-uCastleShift)/uRes,0.,1.));
-  return texture(uSky,clamp((px-uSkyShift)/uRes,0.,1.)).rgb*(1.-c.a)+c.rgb;
+  // Both are zoomed in by the largest drift, so a shifted layer never runs
+  // out of paint at the canvas's edge.
+  vec2 z=uRes*.5+(px-uRes*.5)*(1.-2.*uBleed/uRes);
+  vec4 c=texture(uCastle,clamp((z-uCastleShift)/uRes,0.,1.));
+  return texture(uSky,clamp((z-uSkyShift)/uRes,0.,1.)).rgb*(1.-c.a)+c.rgb;
 }
 float box(vec2 p){ vec2 b=uLens.zw*.5; vec2 q=abs(p)-b+uRadius; return length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius; }
 void main(){
@@ -193,6 +196,9 @@ export async function mountCastle(canvas: HTMLCanvasElement) {
     gl!.uniform1f(cu("uDpr"), dpr);
     gl!.uniform2f(cu("uSkyShift"), drift.x * 5 * dpr, -drift.y * 4 * dpr);
     gl!.uniform2f(cu("uCastleShift"), drift.x * 14 * dpr, -drift.y * 9 * dpr);
+    // Always zoomed by the castle's largest drift, so the first hover never
+    // jumps the picture and no drift shows an edge.
+    gl!.uniform2f(cu("uBleed"), 14 * dpr, 9 * dpr);
     // oxlint-disable-next-line unicorn/no-null -- WebGL names the screen and empty textures with null.
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     gl!.viewport(0, 0, canvas.width, canvas.height);
