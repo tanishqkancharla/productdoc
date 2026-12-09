@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { BookingForm, brand } from "./BookingForm.tsx";
+import { SignInForm } from "./SignInForm.tsx";
 
 const meta = {
-  title: "Tably/Booking form",
-  component: BookingForm,
-  args: { state: "default", color: brand.explain },
-} satisfies Meta<typeof BookingForm>;
+  title: "Notely/Sign in",
+  component: SignInForm,
+  args: { state: "default" },
+} satisfies Meta<typeof SignInForm>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

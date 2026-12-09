@@ -178,12 +178,16 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
               )
             ) : (
               <>
-                <Text size="sm">
+                <Text
+                  size="sm"
+                  color="highContrast"
+                  style={{ fontWeight: 550 }}
+                >
                   {current.sign !== " " && (
                     <Text
                       size="sm"
-                      fontWeight={600}
                       style={{
+                        fontWeight: 550,
                         color:
                           current.sign === "+"
                             ? colors.green[11]
@@ -196,7 +200,7 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
                   {current.caption}
                 </Text>
                 {current.description !== undefined && (
-                  <Text size="xs" color="lowContrast">
+                  <Text size="sm" color="lowContrast">
                     {current.description}
                   </Text>
                 )}
@@ -233,6 +237,7 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
             </Tooltip>
             <Button
               size="sm"
+              variant="primary"
               aria-label={playing ? "Pause" : "Play"}
               onClick={togglePlay}
             >
@@ -288,7 +293,7 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
               ))}
             </div>
             <Text className={counter} size="xs" color="lowContrast" tabular>
-              {step} / {last}
+              Step {step}/{last}
             </Text>
           </div>
         )}
@@ -375,7 +380,7 @@ const styles = {
     },
     focusRing(),
   ),
-  counter: style({ flexShrink: 0, minWidth: "5ch", textAlign: "end" }),
+  counter: style({ flexShrink: 0, minWidth: "9ch", textAlign: "end" }),
   // Holds two lines so the controls below don't move between steps.
   detail: style(flex({ direction: "column", gap: 2 }), { minHeight: 44 }),
 };

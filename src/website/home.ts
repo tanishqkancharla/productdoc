@@ -18,6 +18,17 @@ export function mountHome() {
     openDocument(story);
   tour(story);
   tiltDocument();
+  markScrolled();
+}
+
+/** Marks the page as scrolled, which hides the hero's scroll cue. */
+function markScrolled() {
+  const root = document.documentElement;
+  addEventListener(
+    "scroll",
+    () => root.toggleAttribute("data-scrolled", scrollY > 40),
+    { passive: true },
+  );
 }
 
 /**
@@ -189,16 +200,16 @@ function tour(story: HTMLElement) {
     ring!.setAttribute("data-on", "");
     if (stop.scribble && scribble) {
       // Beside the form, which sits centered in its preview; on narrow
-      // screens, smaller and beside its button.
+      // screens, in the page's margin under its button.
       const frame = section
         .flatMap((el) => [...el.querySelectorAll("iframe")])[0]
         ?.getBoundingClientRect();
       const wide = frame !== undefined && frame.width >= 560;
       const middle = frame ? frame.left + frame.width / 2 : left;
-      const x = wide ? middle + 128 : middle + 10;
+      const x = wide ? middle + 150 : middle - 50;
       const y = wide
         ? frame!.top + frame!.height / 2 - 30
-        : (frame?.bottom ?? bottom) - 46;
+        : (frame?.bottom ?? bottom) - 30;
       scribble.querySelector("text")!.textContent = stop.scribble;
       scribble.style.left = `${x - s.left}px`;
       scribble.style.top = `${y - s.top}px`;

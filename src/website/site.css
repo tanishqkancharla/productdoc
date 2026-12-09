@@ -570,10 +570,63 @@ figcaption {
 .prompt-glass {
   width: fit-content;
   max-width: 100%;
-  /* Concentric with the copy button: its 4px radius plus the 6px it sits in. */
   border-radius: calc(var(--glass-radius) * 1px);
   background: rgb(255 255 255 / var(--glass-tint));
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+/* The copy button sits below the glass, full size, so the code block's own goes. */
+#prompt-snippet .prompt-glass [data-copy] {
+  display: none;
+}
+.prompt-cta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.prompt-cta button {
+  flex-shrink: 0;
+  height: 40px;
+  padding-inline: 16px;
+  font-size: 15px;
+}
+.prompt-cta p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* Tells first-time readers there's more below; gone once they scroll. */
+.scroll-cue {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  translate: -50% 0;
+  color: var(--ink);
+  font: 500 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+:root[data-scrolled] .scroll-cue {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-cue svg {
+    animation: scroll-cue-bob 1.6s ease-in-out infinite;
+  }
+}
+@keyframes scroll-cue-bob {
+  50% {
+    translate: 0 4px;
+  }
 }
 #prompt-snippet .prompt-glass figure {
   border-radius: calc(var(--glass-radius) * 1px);

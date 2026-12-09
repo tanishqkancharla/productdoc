@@ -434,6 +434,14 @@ export function ServiceStage(props: StageProps) {
                 data-depth={depth.get(service.name)}
                 data-change={service.sign}
                 data-active={props.active.has(service.name)}
+                // While a step runs, services outside it step back, unless they hold one that's in it.
+                data-quiet={
+                  props.active.size > 0 &&
+                  !props.active.has(service.name) &&
+                  ![...props.active].some((name) =>
+                    isAncestor(parents, service.name, name),
+                  )
+                }
                 aria-label={service.name}
                 style={{
                   left: rect.x,
@@ -1194,9 +1202,20 @@ const styles = {
       borderStyle: "dashed",
       backgroundColor: colors.red[2],
     },
-    "&[data-active='true']": { borderColor: colors.accent[8] },
-    "&[data-active='true'][data-change='+']": { borderColor: colors.green[10] },
-    "&[data-active='true'][data-change='-']": { borderColor: colors.red[10] },
+    transition: "opacity 200ms ease, box-shadow 200ms ease",
+    "&[data-quiet='true']": { opacity: 0.45 },
+    "&[data-active='true']": {
+      borderColor: colors.accent[9],
+      boxShadow: `0 0 0 3px ${colors.accent[5]}`,
+    },
+    "&[data-active='true'][data-change='+']": {
+      borderColor: colors.green[10],
+      boxShadow: `0 0 0 3px ${colors.green[5]}`,
+    },
+    "&[data-active='true'][data-change='-']": {
+      borderColor: colors.red[10],
+      boxShadow: `0 0 0 3px ${colors.red[5]}`,
+    },
   }),
   header: style(
     flex({ direction: "row", alignItems: "baseline", gap: 3, wrap: true }),

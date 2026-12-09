@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getSharedHighlighter } from "@pierre/diffs";
 import {
-  type ButtonVariantColor,
   Button,
   Check,
   codeBlockStyles,
@@ -24,8 +23,6 @@ export function CodeBlock(props: {
   highlights: number[];
   notes: CodeNote[];
   title: string | undefined;
-  /** Fills the copy button with this Maui color instead of the raised default. */
-  copyColor?: ButtonVariantColor;
 }) {
   const className = useStyles(codeBlockStyles.root, styles.block);
   const figureClassName = useStyles(pierreShell, styles.figure);
@@ -92,10 +89,6 @@ export function CodeBlock(props: {
         data-copy=""
         data-copied={copied || undefined}
         size="sm"
-        {...(props.copyColor && {
-          variant: "primary",
-          variantColor: props.copyColor,
-        })}
         onPress={() => {
           // oxlint-disable-next-line typescript/no-floating-promises -- Press handlers cannot await; the icon only changes once the write succeeds.
           void navigator.clipboard.writeText(props.source).then(

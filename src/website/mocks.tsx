@@ -98,109 +98,117 @@ function Viewer(props: {
 }
 
 /**
- * The example document: a plan for group bookings at Tably, with one of each
- * block the homepage tours (sections.tsx). Its headings name the tour's stops.
+ * The example document: a plan for adding Sign in with Google to Notely, with
+ * one of each block the homepage tours (sections.tsx). Its headings name the
+ * tour's stops.
  */
-const planDoc = `# Group bookings for Tably
+const planDoc = `# Sign in with Google for Notely
 
-Diners can book one table for up to twelve people. The host sees the whole party as one booking, and each guest gets their own reminder.
+People can sign in to Notely with their Google account. The first time, Notely makes them an account; if they already signed up with that email, Google is added to the account they have.
 
-## How a group books
+## How sign-in works
 
-\`\`\`mermaid diff [What changes in the booking flow]
+\`\`\`mermaid diff [What changes on the sign-in page]
  flowchart LR
-   Page[Booking page] --> Size[Party size]
-+  Size -->|over 6| Phone[Ask for a phone number]
-   Size --> Host[Host view]
+   Page[Sign-in page] --> Password[Email and password]
++  Page --> Google[Continue with Google]
++  Google -->|new email| Create[Make an account]
++  Google -->|known email| Link[Add Google to it]
 \`\`\`
 
-## A booking for eight, step by step
+## A sign-in, step by step
 
-\`\`\`services diff
- service Guest "booking page"
-   state party = none
- service API "bookings API"
- service Restaurant "host view"
-   state held = no table
+\`\`\`services
+service Browser "sign-in page"
+  state session = none
+service Notely "Notely server"
+  state account = ada@notely.app
+service Google "Google accounts"
 
- start "Ada books for eight"
-   > Parties over six now leave a phone number, so the restaurant can call ahead.
+start "Ada signs in with Google"
+  > Ada already has a Notely account, so Google is added to it.
 
- step "Ada picks eight people"
-   Guest -> API: POST /bookings party=8
-   Guest.party = 8
-+step "The API asks for a phone number"
-+  API -> Guest: phone required
- step "The restaurant holds a table"
-   API -> Restaurant: hold table 12
-   Restaurant.held = table 12
+step "Ada picks Continue with Google"
+  > The page sends her to Notely, which sends her on to Google.
+  Browser -> Notely: GET /auth/google
+  Notely -> Google: redirect with Notely's client ID
+step "Google checks it's Ada"
+  > She approves, and Google sends her back with a one-time code.
+  Google -> Notely: callback with code
+step "Notely signs her in"
+  > Notely trades the code for her email, finds her account, and starts a session.
+  Notely -> Browser: session cookie
+  Browser.session = Ada
 \`\`\`
 
-## Where the check runs
+## Where sign-in runs
 
-\`\`\`callstack [Save a booking]
- booking = createBooking(request)
- ├── party = parsePartySize(request)
-+├── if party > 6: requirePhone(request) # call ahead
- └── return saveBooking(party)
+\`\`\`callstack [Handle the callback]
+ session = signIn(request)
+ ├── user = findUserByEmail(email)
++├── if google: user = linkGoogle(user, profile) # a new email makes the account
+ └── return startSession(user)
 \`\`\`
 
 ## The code that changes
 
-\`\`\`diff [booking/limits.ts]
- export const limits = {
--  maxGuests: 6,
-+  maxGuests: 12,
-+  callAheadOver: 6,
+\`\`\`diff [auth/providers.ts]
+ export const providers = {
+   password: true,
++  google: { clientId: env.GOOGLE_CLIENT_ID },
  };
 \`\`\`
 
-## The booking form
+## The sign-in page
 
-\`\`\`preview [Booking form]
-tably-booking-form--default
+\`\`\`preview [Sign-in page]
+notely-sign-in--default
 \`\`\`
 
 ## Open questions
 
-- Should large parties pay a deposit? The restaurant decides, so the setting starts off.
-- Can the host split the bill per guest?
+- Should people who signed up with Google be able to set a password later?
+- Do we need Sign in with Apple too, for the iPhone app?
 `;
 
 /** The example plan, in the real viewer, beside the second statement and in the tour. */
 export function DocMock() {
-  const document = useDocument(planDoc, "group-bookings-plan.md");
+  const document = useDocument(planDoc, "google-sign-in-plan.md");
   return document && <Viewer document={document} />;
 }
 
 /* ---------- The feature cards' pictures (sections.tsx) ---------- */
 
 const pages = [
-  { file: "00-cover.md", slug: "", title: "Group bookings for Tably" },
-  { file: "01-party-size.md", slug: "party-size", title: "Party size" },
-  { file: "02-phone-number.md", slug: "phone-number", title: "A phone number" },
-  { file: "03-host-view.md", slug: "host-view", title: "The host view" },
+  { file: "00-cover.md", slug: "", title: "Sign in with Google for Notely" },
+  {
+    file: "01-sign-in-page.md",
+    slug: "sign-in-page",
+    title: "The sign-in page",
+  },
+  { file: "02-new-accounts.md", slug: "new-accounts", title: "New accounts" },
+  { file: "03-linking.md", slug: "linking", title: "Linking accounts" },
 ];
 const pagesSpec: SpecNav = {
-  title: "Group bookings for Tably",
+  title: "Sign in with Google for Notely",
   pages,
   current: pages[1]!,
   href: (page) => `#${page.slug}`,
   navigate: () => {},
 };
-const pageDoc = `# Party size
+const pageDoc = `# The sign-in page
 
-The party size field now goes up to twelve. Over six, the form asks for a phone number.
+A Continue with Google button sits above the email and password fields.
 
-## Limits
+## Buttons
 
-### Up to twelve guests
+### Continue with Google
 
-The field stops at twelve.
+Sends people to Google, then back to Notely.
 
-### A phone number over six
+### Sign in
 
-The restaurant calls ahead for big parties.
+Works as before, with an email and password.
 `;
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -259,7 +267,7 @@ function typing(
 
 /** One page of a four-page plan, with the viewer's page menu open on it. */
 export function PagesMock(props: { play: number }) {
-  const document = useDocument(pageDoc, "party-size.md");
+  const document = useDocument(pageDoc, "sign-in-page.md");
   const ref = useRestart(props.play);
   return (
     <div ref={ref} className="pages-replay">
@@ -272,78 +280,78 @@ const diagramSlides = [
   {
     kind: "Sequence",
     title: "Sequence diagram",
-    source: `## Ada books for eight
+    source: `## Ada signs in with Google
 
 \`\`\`mermaid
 sequenceDiagram
-  Guest->>API: Book 8 at 7pm
-  API->>Restaurant: Hold a table
-  Restaurant-->>API: Held, call ahead
-  API-->>Guest: Booked
+  Browser->>Notely: Continue with Google
+  Notely->>Google: Ask who this is
+  Google-->>Notely: It's Ada
+  Notely-->>Browser: Signed in
 \`\`\`
 `,
   },
   {
     kind: "Flowchart",
     title: "Flowchart",
-    source: `## How a group books
+    source: `## How sign-in works
 
 \`\`\`mermaid diff
  flowchart LR
-   Page[Booking page] --> Size[Party size]
-+  Size -->|over 6| Phone[Ask for a phone number]
-   Size --> Host[Host view]
+   Page[Sign-in page] --> Password[Email and password]
++  Page --> Google[Continue with Google]
++  Google -->|new email| Create[Make an account]
 \`\`\`
 `,
   },
   {
     kind: "State machine",
     title: "State machine",
-    source: `## A booking's life
+    source: `## A sign-in's life
 
 \`\`\`mermaid
 stateDiagram-v2
   direction LR
-  [*] --> Requested
-  Requested --> Held
-  Held --> Confirmed: phone checked
-  Held --> Released: no answer
+  [*] --> SignedOut
+  SignedOut --> AtGoogle: Continue with Google
+  AtGoogle --> SignedIn: approved
+  AtGoogle --> SignedOut: cancelled
 \`\`\`
 `,
   },
   {
     kind: "Services",
     title: "Services",
-    source: `## A booking for eight
+    source: `## A sign-in
 
 \`\`\`services
-service Guest "booking page"
-  state party = none
-service API "bookings API"
-service Restaurant "host view"
-  state held = no table
+service Browser "sign-in page"
+  state session = none
+service Notely "Notely server"
+service Google "Google accounts"
 
-start "Ada books for eight"
+start "Ada signs in with Google"
 
-step "Ada picks eight people"
-  Guest -> API: POST /bookings party=8
-  Guest.party = 8
-step "The restaurant holds a table"
-  API -> Restaurant: hold table 12
-  Restaurant.held = table 12
+step "Ada picks Continue with Google"
+  Browser -> Notely: GET /auth/google
+  Notely -> Google: redirect
+step "Notely signs her in"
+  Google -> Notely: callback with code
+  Notely -> Browser: session cookie
+  Browser.session = Ada
 \`\`\`
 `,
   },
   {
     kind: "Call stack",
     title: "Call stack",
-    source: `## Where the check runs
+    source: `## Where sign-in runs
 
 \`\`\`callstack
- booking = createBooking(request)
- ├── party = parsePartySize(request)
-+├── if party > 6: requirePhone(request) # call ahead
- └── return saveBooking(party)
+ session = signIn(request)
+ ├── user = findUserByEmail(email)
++├── if google: user = linkGoogle(user, profile)
+ └── return startSession(user)
 \`\`\`
 `,
   },
@@ -356,7 +364,9 @@ function DiagramSlide(props: { index: number }) {
     `diagram-${String(props.index)}.md`,
   );
   return (
-    document && <Viewer document={document} title="Group bookings for Tably" />
+    document && (
+      <Viewer document={document} title="Sign in with Google for Notely" />
+    )
   );
 }
 
@@ -432,15 +442,15 @@ export function DiagramsMock() {
 
 const comment = {
   id: "example",
-  body: "Skip this for signed-in guests. We already have their number.",
+  body: "Ask new people for a username first, or everyone ends up named after their email.",
   anchor: {
     kind: "text" as const,
-    quote: "Over six, the form asks for a phone number.",
+    quote: "The first time, Notely makes them an account.",
     prefix: "",
     suffix: "",
     offset: 0,
-    display: "Over six, the form asks for a phone number.",
-    section: "Party size",
+    display: "The first time, Notely makes them an account.",
+    section: "New accounts",
   },
 };
 
@@ -487,7 +497,7 @@ export function CommentMock(props: { play: number }) {
     <CommentsContext.Provider value={store}>
       <div ref={root} className="comment-replay" inert>
         <p className="feature-quote" data-marked={phase !== "plain"}>
-          The party size field goes up to twelve.{" "}
+          People can sign in with their Google account.{" "}
           {/* One word after another, so the highlight sweeps line by line. */}
           <mark>
             {comment.anchor.quote.split(" ").map((word, index, words) => (
@@ -508,7 +518,7 @@ export function CommentMock(props: { play: number }) {
   );
 }
 
-const owner = { name: "Tanishq Kancharla", email: "tanishq@tably.com" };
+const owner = { name: "Tanishq Kancharla", email: "tanishq@notely.app" };
 const shareLink = "https://productdoc.dev/d/k3v9q2xa7m";
 
 /**
@@ -629,7 +639,7 @@ export function ShareMock(props: { play: number }) {
       ],
       [300, () => setShot("compose")],
       [1200, () => aim(field(), "focus", { pad: 3, radius: 7 })],
-      ...typing(1400, "ada@tably.com", field, 55),
+      ...typing(1400, "ada@notely.app", field, 55),
       [
         2400,
         () =>
@@ -718,7 +728,7 @@ export function ShareMock(props: { play: number }) {
     >
       <ShareForm
         key={props.play}
-        title="Group bookings for Tably"
+        title="Sign in with Google for Notely"
         account={owner}
         owner={owner}
         shared={
@@ -727,7 +737,7 @@ export function ShareMock(props: { play: number }) {
             : {
                 link: shareLink,
                 access: "restricted",
-                people: ["ada@tably.com"],
+                people: ["ada@notely.app"],
                 updated: "just now",
                 unpublished: 0,
               }

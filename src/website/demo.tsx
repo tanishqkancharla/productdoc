@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { createPortal, flushSync } from "react-dom";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { MauiProvider, flex, themeStorageKey } from "maui";
+import { Button, Check, Copy, MauiProvider, flex, themeStorageKey } from "maui";
 import { useStyles } from "purse-styles";
 import { promptCode } from "../landing/Mesh.tsx";
 import { CodeBlock } from "../viewer/CodeBlock.tsx";
@@ -15,26 +15,50 @@ import {
 } from "./mocks.tsx";
 import "../viewer/styles.css";
 
-// The prompt sits on glass that castle.ts draws into the painting behind it.
+// The prompt sits on glass that castle.ts draws into the painting behind it,
+// with a full-size copy button below it saying where the prompt goes.
 function Prompt({ onReady }: { onReady: () => void }) {
   const className = useStyles(
     promptCode,
     flex({ direction: "column", alignItems: "center" }),
   );
+  const [copied, setCopied] = useState(false);
   useLayoutEffect(onReady, [onReady]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
-    <div className="prompt-glass">
-      <div className={className}>
-        <CodeBlock
-          lang="text"
-          source={examplePrompt}
-          highlights={[]}
-          notes={[]}
-          title={undefined}
-          copyColor="purple"
-        />
+    <>
+      <div className="prompt-glass">
+        <div className={className}>
+          <CodeBlock
+            lang="text"
+            source={examplePrompt}
+            highlights={[]}
+            notes={[]}
+            title={undefined}
+          />
+        </div>
       </div>
-    </div>
+      <div className="prompt-cta">
+        <Button
+          variant="primary"
+          variantColor="purple"
+          onPress={() => {
+            // oxlint-disable-next-line typescript/no-floating-promises -- Press handlers cannot await; the label only changes once the write succeeds.
+            void navigator.clipboard
+              .writeText(examplePrompt)
+              .then(() => setCopied(true));
+          }}
+        >
+          {copied ? <Check size="sm" /> : <Copy size="sm" />}
+          {copied ? "Copied" : "Copy prompt"}
+        </Button>
+        <p>Paste it into Claude Code, Codex, Amp or any agent.</p>
+      </div>
+    </>
   );
 }
 

@@ -84,6 +84,18 @@ function Home({ page }: { page: Page }) {
             </pre>
           </div>
         </div>
+        <div className="scroll-cue" aria-hidden>
+          Scroll
+          <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
+            <path
+              d="M3 2l6 6 6-6M3 9l6 6 6-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </header>
       <div className="aurora" aria-hidden />
       <HomeSections />

@@ -67,8 +67,8 @@ function Story() {
       {/* Each clock spans one stretch of the pinned scroll, for home.css's timelines. */}
       <div className="story-clock" aria-hidden />
       <div className="tour-clock" aria-hidden />
-      {/* Beats the page snaps to: each sentence and the prompt written, the document open, each tour stop. */}
-      {[0.22, 0.52, 0.675, 0.74].map((at) => (
+      {/* Beats the page snaps to: each sentence and the prompt written, then each tour stop. */}
+      {[0.22, 0.52, 0.675].map((at) => (
         <i key={at} className="beat" style={{ "--at": at } as CSSProperties} />
       ))}
       {stops.map((stop, i) => (
@@ -151,7 +151,7 @@ function ExampleDocument() {
   return (
     <div className="peek">
       <Ask
-        text="“Create a productdoc for implementing group bookings”"
+        text="“Create a productdoc for adding Sign in with Google”"
         from={0.53}
         to={0.66}
       />
@@ -180,32 +180,32 @@ export const stops: {
   scribble?: string;
 }[] = [
   {
-    heading: "How a group books",
+    heading: "How sign-in works",
     note: "Diagrams show what changes in the flow. Click any box to open its code.",
     mark: "what changes",
-    target: "Ask for a phone number",
+    target: "Continue with Google",
   },
   {
-    heading: "A booking for eight, step by step",
+    heading: "A sign-in, step by step",
     note: "Step through a request one hop at a time, and see what each service keeps.",
     mark: "Step through a request",
   },
   {
-    heading: "Where the check runs",
+    heading: "Where sign-in runs",
     note: "Call stacks show where new logic runs, marked against today's code.",
     mark: "where new logic runs",
-    target: "requirePhone",
+    target: "linkGoogle",
     row: true,
   },
   {
     heading: "The code that changes",
     note: "Then the change itself, line by line.",
     mark: "the change itself",
-    target: "callAheadOver",
+    target: "GOOGLE_CLIENT_ID",
     row: true,
   },
   {
-    heading: "The booking form",
+    heading: "The sign-in page",
     note: "And your real components, live and in every state.",
     scribble: "I’m interactive",
     mark: "your real components",

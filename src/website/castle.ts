@@ -23,13 +23,13 @@ void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Positi
 // color fringes, and lit along the edge, the way Aave builds its glass.
 const COMPOSE_FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uSky, uCastle; uniform vec2 uRes;
+uniform sampler2D uSky, uCastle; uniform vec2 uRes, uSkyShift, uCastleShift;
 uniform vec4 uLens; uniform float uRadius, uFrost, uDpr, uBend, uDepth, uRim, uFringe, uShow;
 out vec4 o;
 vec3 paint(vec2 px){
-  vec2 uv=clamp(px/uRes,0.,1.);
-  vec4 c=texture(uCastle,uv);
-  return texture(uSky,uv).rgb*(1.-c.a)+c.rgb;
+  // Under the pointer the castle drifts further than the sky, for depth.
+  vec4 c=texture(uCastle,clamp((px-uCastleShift)/uRes,0.,1.));
+  return texture(uSky,clamp((px-uSkyShift)/uRes,0.,1.)).rgb*(1.-c.a)+c.rgb;
 }
 float box(vec2 p){ vec2 b=uLens.zw*.5; vec2 q=abs(p)-b+uRadius; return length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius; }
 void main(){
@@ -161,6 +161,8 @@ export async function mountCastle(canvas: HTMLCanvasElement) {
   // The prompt's glass, in this canvas's pixels. Its look comes from CSS
   // variables on the hero, so ?dial can tune it.
   const hero = canvas.closest<HTMLElement>(".hero");
+  /** The pointer's pull on the paint, -1 to 1 each way; see the hover below. */
+  const drift = { x: 0, y: 0, toX: 0, toY: 0 };
   const glassVar = (name: string) =>
     Number(
       getComputedStyle(hero ?? canvas).getPropertyValue(`--glass-${name}`),
@@ -189,6 +191,8 @@ export async function mountCastle(canvas: HTMLCanvasElement) {
     const el = prompt();
     gl!.uniform1f(cu("uShow"), el ? Number(getComputedStyle(el).opacity) : 1);
     gl!.uniform1f(cu("uDpr"), dpr);
+    gl!.uniform2f(cu("uSkyShift"), drift.x * 5 * dpr, -drift.y * 4 * dpr);
+    gl!.uniform2f(cu("uCastleShift"), drift.x * 14 * dpr, -drift.y * 9 * dpr);
     // oxlint-disable-next-line unicorn/no-null -- WebGL names the screen and empty textures with null.
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     gl!.viewport(0, 0, canvas.width, canvas.height);
@@ -278,7 +282,35 @@ export async function mountCastle(canvas: HTMLCanvasElement) {
     if (!painting) requestAnimationFrame(frame);
   });
 
-  // Now and then one or two strokes get repainted, turned and toned a touch.
+  // Pointing at the hero shifts the paint: the layers drift against the
+  // pointer, the castle more than the sky, easing toward it each frame.
+  let hovering = false;
+  let drifting = 0;
+  function ease() {
+    drift.x += (drift.toX - drift.x) * 0.08;
+    drift.y += (drift.toY - drift.y) * 0.08;
+    show();
+    const moving =
+      Math.abs(drift.toX - drift.x) + Math.abs(drift.toY - drift.y) > 0.002;
+    drifting = moving ? requestAnimationFrame(ease) : 0;
+  }
+  hero?.addEventListener("pointermove", (event) => {
+    if (still || event.pointerType !== "mouse") return;
+    hovering = true;
+    const box = hero.getBoundingClientRect();
+    drift.toX = -((event.clientX - box.left) / box.width - 0.5) * 2;
+    drift.toY = -((event.clientY - box.top) / box.height - 0.5) * 2;
+    if (!drifting) drifting = requestAnimationFrame(ease);
+  });
+  hero?.addEventListener("pointerleave", () => {
+    hovering = false;
+    drift.toX = 0;
+    drift.toY = 0;
+    if (!drifting) drifting = requestAnimationFrame(ease);
+  });
+
+  // Now and then one or two strokes get repainted, turned and toned a touch;
+  // while the pointer is on the hero, much more often.
   function repaint() {
     if (visible && !document.hidden && !painting) {
       for (let n = Math.random() < 0.4 ? 2 : 1; n > 0; n--) {
@@ -291,6 +323,9 @@ export async function mountCastle(canvas: HTMLCanvasElement) {
       }
       show();
     }
-    setTimeout(repaint, 500 + Math.random() * 900);
+    setTimeout(
+      repaint,
+      hovering ? 90 + Math.random() * 160 : 500 + Math.random() * 900,
+    );
   }
 }

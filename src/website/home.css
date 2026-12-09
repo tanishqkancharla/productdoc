@@ -592,7 +592,7 @@
 
 /* ---------- Beats ----------
  * The page settles on each beat instead of sliding past it: the hero, each
- * sentence once written, the open document, and each tour stop. The cards
+ * sentence once written, the prompt written, and each tour stop. The cards
  * and footer after it scroll freely.
  */
 .beat {
@@ -642,12 +642,13 @@
   font-family: var(--head);
   font-style: italic;
   font-size: 16px;
-  fill: #fff;
+  /* Ink on the app's light page, so it reads as written over the preview. */
+  fill: #9b4a2c;
   clip-path: inset(0 100% 0 0);
 }
 .tour-scribble path {
   fill: none;
-  stroke: #fff;
+  stroke: #9b4a2c;
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-dasharray: 1;
@@ -655,7 +656,6 @@
 }
 .tour-scribble[data-on] {
   opacity: 1;
-  filter: drop-shadow(0 1px 6px rgb(0 0 0 / 0.6));
 }
 .tour-scribble[data-on] text {
   clip-path: inset(0 0 0 0);

@@ -6,9 +6,16 @@ import { PreviewRoute } from "../preview/index.ts";
 import "../viewer/styles.css";
 
 // The homepage's preview page: the example app's stories, for the preview block in its documents.
-// Centered in the preview's frame, which is as wide as the document column.
+// Each sits centered on the app's own light page, so it reads as the reader's app.
 const padded: Decorator = (Story) => (
-  <div style={{ padding: 16, display: "flex", justifyContent: "center" }}>
+  <div
+    style={{
+      padding: 32,
+      display: "flex",
+      justifyContent: "center",
+      background: "#f6f1e8",
+    }}
+  >
     <Story />
   </div>
 );
