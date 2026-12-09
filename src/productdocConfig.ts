@@ -1,5 +1,5 @@
-/** `.diffmap/config.json`: diffmap's one config file, found in the spec's directory or a parent of it. */
-export type DiffmapConfig = {
+/** `.productdoc/config.json` (or legacy `.diffmap/config.json`): productdoc's config file, found in the spec's directory or a parent of it. */
+export type ProductdocConfig = {
   /** Where the app's preview page lives; preview and flow blocks load it. */
   previews?: {
     local?: string;
@@ -16,22 +16,30 @@ export type DiffmapConfig = {
 };
 
 /** What the viewer gets for the spec it shows: the config, or why it can't be read. */
-export type ConfigLoad = { config: DiffmapConfig } | { error: string };
+export type ConfigLoad = { config: ProductdocConfig } | { error: string };
 
-/** The `.diffmap/config.json` paths that apply to a spec in `specDir`, nearest first, relative to the same root. */
+/** Config paths checked at each directory, new before legacy. */
+export const CONFIG_FILES = [
+  ".productdoc/config.json",
+  ".diffmap/config.json",
+] as const;
+
+/** The config paths that apply to a spec in `specDir`, nearest directory first and `.productdoc/config.json` before `.diffmap/config.json` in each directory. */
 export function configCandidates(specDir: string) {
   const parts = specDir.split("/").filter((part) => part !== "");
-  return parts
+  const dirs = parts
     .map((_, index) => parts.slice(0, parts.length - index).join("/"))
-    .concat("")
-    .map((dir) => (dir === "" ? "" : `${dir}/`) + ".diffmap/config.json");
+    .concat("");
+  return dirs.flatMap((dir) =>
+    CONFIG_FILES.map((file) => (dir === "" ? file : `${dir}/${file}`)),
+  );
 }
 
-export function parseDiffmapConfig(text: string): DiffmapConfig {
+export function parseProductdocConfig(text: string): ProductdocConfig {
   return checkConfig(JSON.parse(text) as unknown);
 }
 
-function checkConfig(value: unknown): DiffmapConfig {
+function checkConfig(value: unknown): ProductdocConfig {
   if (!isObject(value)) throw new Error("the file is not a JSON object");
   const { previews, flows } = value;
   if (previews !== undefined) {
@@ -61,7 +69,7 @@ function checkConfig(value: unknown): DiffmapConfig {
       throw new Error("flows.viewport is { width, height } in pixels");
   }
   // SAFETY: checked field by field above.
-  return value as DiffmapConfig;
+  return value as ProductdocConfig;
 }
 
 /** The pull request a spec on diffmap.dev was opened from, which fills `previews.preview`. */

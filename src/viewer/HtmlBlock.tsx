@@ -7,7 +7,7 @@ export function HtmlBlock(props: { source: string }) {
   return (
     <div
       className={className}
-      data-diffmap-kind="html"
+      data-productdoc-kind="html"
       dangerouslySetInnerHTML={{ __html: useThemedHtml(props.source) }}
     />
   );

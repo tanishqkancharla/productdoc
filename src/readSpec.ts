@@ -1,7 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isMarkdownFile, isPageFileName, makeSpec } from "./spec.js";
-import { DiffmapSpecError, DiffmapFileError, failureReason } from "./errors.js";
+import {
+  ProductdocSpecError,
+  ProductdocFileError,
+  failureReason,
+} from "./errors.js";
 import { parseViewerDocument } from "./parseViewer.js";
 
 /** Reads a spec: a directory with a README.md cover and numbered pages. */
@@ -9,13 +13,14 @@ export async function readSpec(target: string) {
   const stat = await fs
     .stat(target)
     .catch(
-      (cause) => new DiffmapFileError({ path: target, reason: "read", cause }),
+      (cause) =>
+        new ProductdocFileError({ path: target, reason: "read", cause }),
     );
   if (stat instanceof Error) return stat;
   if (!stat.isDirectory()) {
     const dir = path.dirname(target);
     const file = path.basename(target);
-    return new DiffmapSpecError({
+    return new ProductdocSpecError({
       path: target,
       reason: `a spec is a directory, not a file. ${
         isPageFileName(file)
@@ -30,7 +35,8 @@ export async function readSpec(target: string) {
   const names = await fs
     .readdir(target)
     .catch(
-      (cause) => new DiffmapFileError({ path: target, reason: "read", cause }),
+      (cause) =>
+        new ProductdocFileError({ path: target, reason: "read", cause }),
     );
   if (names instanceof Error) return names;
   const files = [];
@@ -56,7 +62,7 @@ export function parseSpec(read: ReadSpec) {
       // Most parse errors, such as Mermaid's, already name the page.
       return document.message.includes(page.path)
         ? document
-        : new DiffmapSpecError({
+        : new ProductdocSpecError({
             path: page.path,
             reason: document.message,
             // Keeps the page error's reason, such as reference_syntax, for telemetry.
@@ -73,6 +79,6 @@ function readSource(filePath: string) {
     .readFile(filePath, "utf8")
     .catch(
       (cause) =>
-        new DiffmapFileError({ path: filePath, reason: "read", cause }),
+        new ProductdocFileError({ path: filePath, reason: "read", cause }),
     );
 }

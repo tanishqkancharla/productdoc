@@ -25,15 +25,20 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-test("commit summaries omit .diffmap directories without hiding similarly named code", () => {
+test("commit summaries omit .productdoc, .diffmap, and .product-doc directories without hiding similarly named code", () => {
   const paths = [
+    ".productdoc/specs/change/README.md",
     ".diffmap/specs/change/README.md",
+    ".product-doc/previews.json",
+    "packages/app/.productdoc/specs/change/phase.md",
     "packages/app/.diffmap/specs/change/phase.md",
+    "src/productdoc.ts",
     "src/diffmap.ts",
     "diffmap/index.ts",
+    ".productdoc-backup/spec.md",
     ".diffmap-backup/spec.md",
     "docs/.diffmap.md",
-    "src/.diffmap",
+    "src/.productdoc",
   ];
   const files: Changes["files"] = paths.map((filePath) => ({
     path: filePath,
@@ -42,17 +47,17 @@ test("commit summaries omit .diffmap directories without hiding similarly named 
     deletions: 2,
     binary: false,
   }));
-  const metadata = files.slice(0, 2);
-  const code = files.slice(2);
+  const metadata = files.slice(0, 5);
+  const code = files.slice(5);
   assert.deepEqual(summaryFiles(files), code);
   assert.deepEqual(orderForReview(files, []), { reviewed: code, other: [] });
-  assert.deepEqual(orderForReview(files, [paths[0]!, paths[3]!], [paths[1]!]), {
+  assert.deepEqual(orderForReview(files, [paths[0]!, paths[6]!], [paths[1]!]), {
     reviewed: [code[1]],
     other: [code[0], ...code.slice(2)],
   });
   assert.deepEqual(orderForReview(metadata, []), { reviewed: [], other: [] });
   assert.deepEqual(summaryFiles(metadata), []);
-  assert.equal(files.length, 7, "rendering preserves underlying Git changes");
+  assert.equal(files.length, 12, "rendering preserves underlying Git changes");
 });
 
 test("range labels run from the diff base to its destination", () => {

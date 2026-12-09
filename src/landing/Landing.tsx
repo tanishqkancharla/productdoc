@@ -37,7 +37,7 @@ const loadChanges: ChangesLoader = (rev) =>
 /** diffmap.dev's homepage. */
 export function Landing(props: { mesh?: { header: Blob[]; footer: Blob[] } }) {
   const demo = useDemo();
-  const comments = useCommentStore("diffmap-comments:landing");
+  const comments = useCommentStore("productdoc-comments:landing");
 
   if (demo instanceof Error)
     return (

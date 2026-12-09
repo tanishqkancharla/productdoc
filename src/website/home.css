@@ -808,28 +808,28 @@
   height: 100%;
 }
 /* The viewer hides its page menu on phones; here it's the whole picture. */
-.feature-pages #diffmap-toc {
+.feature-pages #productdoc-toc {
   display: flex !important;
 }
 /* The viewer's motion sets opacity and transform inline, so the replay below
  * moves filter and scale instead. */
-.feature-pages [data-diffmap-kind="toc-card"] {
+.feature-pages [data-productdoc-kind="toc-card"] {
   top: 42% !important;
   opacity: 1 !important;
   transform: translateY(-50%) !important;
 }
-.feature-pages [data-diffmap-kind="toc-line"] {
+.feature-pages [data-productdoc-kind="toc-line"] {
   opacity: 1 !important;
   filter: opacity(0);
 }
 /* One entry looks hovered. */
-.feature-pages [data-diffmap-kind="toc-card"] li li li:first-child > a {
+.feature-pages [data-productdoc-kind="toc-card"] li li li:first-child > a {
   background: rgb(255 255 255 / 0.07);
   color: var(--ink);
 }
 /* Played: the heading lines show, then the menu opens out of them and the
  * pointer lands on an entry. */
-.pages-replay[data-play] [data-diffmap-kind="toc-line"] {
+.pages-replay[data-play] [data-productdoc-kind="toc-line"] {
   animation: toc-lines 1.1s both;
 }
 @keyframes toc-lines {
@@ -842,7 +842,7 @@
     filter: opacity(0);
   }
 }
-.pages-replay[data-play] [data-diffmap-kind="toc-card"] {
+.pages-replay[data-play] [data-productdoc-kind="toc-card"] {
   animation: toc-open 0.45s 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes toc-open {
@@ -852,7 +852,7 @@
   }
 }
 .pages-replay[data-play]
-  [data-diffmap-kind="toc-card"]
+  [data-productdoc-kind="toc-card"]
   li
   li
   li:first-child
@@ -899,13 +899,13 @@
 }
 /* Small in the card, so their lines and arrows get more light. */
 .carousel-slide
-  [data-diffmap-kind="mermaid"]
+  [data-productdoc-kind="mermaid"]
   svg
   :is(path, line, polyline):not([fill]):not(marker *) {
   stroke: rgb(255 255 255 / 0.55) !important;
   stroke-width: 1.4px;
 }
-.carousel-slide [data-diffmap-kind="mermaid"] svg marker path {
+.carousel-slide [data-productdoc-kind="mermaid"] svg marker path {
   fill: rgb(255 255 255 / 0.6) !important;
   stroke: rgb(255 255 255 / 0.6) !important;
 }
@@ -922,11 +922,11 @@
 /* Only the diagram in its frame: no title bar, heading, page menu, or zoom. */
 .carousel-slide > * {
   height: 100%;
-  --diffmap-toc-columns: 0 minmax(0, 1fr) 0;
+  --productdoc-toc-columns: 0 minmax(0, 1fr) 0;
 }
 .carousel-slide header,
 .carousel-slide h2,
-.carousel-slide nav[data-diffmap-kind="toc"],
+.carousel-slide nav[data-productdoc-kind="toc"],
 .carousel-slide figure > button {
   display: none !important;
 }

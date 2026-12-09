@@ -228,7 +228,7 @@ export function SourceDiffPanel(props: {
   const focusedPath = file?.path ?? reference?.path;
   // localStorage is per origin, so the path names the document, as for comments.
   const { isReviewed, setReviewed } = useReviewedFiles(
-    `diffmap-reviewed:${window.location.pathname}`,
+    `productdoc-reviewed:${window.location.pathname}`,
   );
   const changedFiles = useMemo(
     () =>
@@ -527,7 +527,7 @@ export function SourceDiffPanel(props: {
     >
       <div
         className={header}
-        data-diffmap-kind="source-header"
+        data-productdoc-kind="source-header"
         data-loading={loading !== undefined}
       >
         <Button
@@ -596,7 +596,7 @@ export function SourceDiffPanel(props: {
           <a
             className={pinClass}
             href={pin.href}
-            data-diffmap-pin="github"
+            data-productdoc-pin="github"
             title={pin.label}
           >
             {pin.label}
@@ -606,7 +606,7 @@ export function SourceDiffPanel(props: {
           <a
             className={pinClass}
             href={pin.href}
-            data-diffmap-pin="gist"
+            data-productdoc-pin="gist"
             title={pin.label}
           >
             {pin.label}

@@ -1,5 +1,5 @@
 import * as errore from "errore";
-import { DiffmapMermaidError } from "./errors.js";
+import { ProductdocMermaidError } from "./errors.js";
 import { THEME_SLOTS } from "./mermaidTheme.js";
 
 type RenderMermaidSVG = typeof import("beautiful-mermaid").renderMermaidSVG;
@@ -41,7 +41,7 @@ export function parseMermaidDiagram(input: {
       return render(input.source, { ...THEME_SLOTS, transparent: true });
     },
     catch: (cause) =>
-      new DiffmapMermaidError({
+      new ProductdocMermaidError({
         path: input.path,
         where: input.where,
         reason: mermaidReason(cause),

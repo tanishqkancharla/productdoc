@@ -359,8 +359,10 @@ const faqs: { q: string; a: React.ReactNode }[] = [
     q: "Where do documents live?",
     a: (
       <>
-        In your repository, as Markdown pages under <code>.diffmap/specs/</code>
-        . You can read, edit, and commit them like any other file.
+        In your repository, as Markdown pages under{" "}
+        <code>.productdoc/specs/</code> (existing <code>.diffmap/specs/</code>{" "}
+        documents also keep working). You can read, edit, and commit them like
+        any other file.
       </>
     ),
   },

@@ -1,11 +1,11 @@
 ---
 name: retrieving-semvariant
-description: Retrieves and maintains directory-scoped repository rules. Use when applying, reviewing, editing, consolidating, or retiring diffmap guidance.
+description: Retrieves and maintains directory-scoped repository rules. Use when applying, reviewing, editing, consolidating, or retiring productdoc guidance.
 ---
 
 # Retrieving semvariant rules
 
-<!-- Adapted from Halo 536cffe316681229cbb4b76984dfe98299572672, Apache-2.0. See tools/semvariant/NOTICE and LICENSE. Modified commands and paths for diffmap. -->
+<!-- Adapted from Halo 536cffe316681229cbb4b76984dfe98299572672, Apache-2.0. See tools/semvariant/NOTICE and LICENSE. Modified commands and paths for productdoc. -->
 
 From the repository root, run `npm run semvariant -- context <paths> --full` for the files you will change. For a review, select `--staged` or `--diff <rev>` instead of explicit paths. Context selects each path's directory and ancestors, not all descendants; explicitly select untracked paths or stage them.
 

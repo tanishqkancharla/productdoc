@@ -133,7 +133,7 @@ function MermaidDiagram(props: MermaidProps & { fullscreen: boolean }) {
   }, [linked, props.annotations, props.selectedAnnotation]);
   if (linked instanceof Error) {
     return (
-      <div ref={container} className={shell} data-diffmap-kind="mermaid">
+      <div ref={container} className={shell} data-productdoc-kind="mermaid">
         {linked.message}
       </div>
     );
@@ -142,7 +142,7 @@ function MermaidDiagram(props: MermaidProps & { fullscreen: boolean }) {
     <div
       ref={container}
       className={shell}
-      data-diffmap-kind="mermaid"
+      data-productdoc-kind="mermaid"
       onClick={(event) => {
         const target = event.target;
         if (!(target instanceof Element)) return;
@@ -178,7 +178,7 @@ const styles = {
     margin: 0,
     // Room for the full-screen button, which sits in the title row.
     "& > figcaption": { paddingRight: "40px" },
-    "& > [data-diffmap-kind='mermaid']": { padding: spacing.value(6) },
+    "& > [data-productdoc-kind='mermaid']": { padding: spacing.value(6) },
   }),
   expand: style({
     position: "absolute",

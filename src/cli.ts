@@ -3,7 +3,7 @@ import { Cli, z } from "incur";
 import { failureReason } from "./errors.js";
 import { resolveFromInvokeCwd } from "./invokeCwd.js";
 import { packageVersion } from "./packageVersion.js";
-import { listRunningDiffmaps } from "./registry.js";
+import { listRunningProductdocs } from "./registry.js";
 import { exitAfterTelemetry, track, trackCommand } from "./telemetry.js";
 import {
   detectInstallMethod,
@@ -31,7 +31,7 @@ const guideTopics = [
 const serveArgs = z.object({
   file: z
     .string()
-    .describe("The spec's directory, such as .diffmap/specs/<name>/"),
+    .describe("The spec's directory, such as .productdoc/specs/<name>/"),
 });
 
 const serveOptions = z.object({
@@ -90,8 +90,8 @@ async function* runServe(c: ServeContext) {
       reason: failureReason(started),
     });
     return c.error({
-      code: "DIFFMAP",
-      message: `Failed to serve ${c.args.file}: ${started.message.replace(/^diffmap /, "")}`,
+      code: "PRODUCTDOC",
+      message: `Failed to serve ${c.args.file}: ${started.message.replace(/^product-doc /, "")}`,
     });
   }
   // How many of each fence kind the spec uses across its pages (a kind it never uses is left out), to see which parts of the guide agents follow.
@@ -141,11 +141,11 @@ const cli = Cli.create("product-doc", {
   args: serveArgs,
   options: serveOptions,
   output: serveOutput,
-  hint: "`guide` prints how to write a spec. A spec is a directory of Markdown pages, such as `.diffmap/specs/<name>/`. `validate <spec>` checks it without starting a server. `serve <spec>` runs the local viewer. `share <spec>` uploads it to share.productdoc.dev and prints a public link. `update` (or `--update`) installs the latest product-doc.",
+  hint: "`guide` prints how to write a spec. A spec is a directory of Markdown pages, such as `.productdoc/specs/<name>/`. `validate <spec>` checks it without starting a server. `serve <spec>` runs the local viewer. `share <spec>` uploads it to share.productdoc.dev and prints a public link. `update` (or `--update`) installs the latest product-doc.",
   examples: [
     {
-      args: { file: ".diffmap/specs/sessions/" },
-      description: "Same as `product-doc serve .diffmap/specs/sessions/`",
+      args: { file: ".productdoc/specs/sessions/" },
+      description: "Same as `product-doc serve .productdoc/specs/sessions/`",
     },
   ],
   run: runServe,
@@ -157,7 +157,7 @@ const cli = Cli.create("product-doc", {
     output: serveOutput,
     examples: [
       {
-        args: { file: ".diffmap/specs/sessions/" },
+        args: { file: ".productdoc/specs/sessions/" },
         description: "Open the local viewer",
       },
     ],
@@ -179,14 +179,14 @@ const cli = Cli.create("product-doc", {
       const read = await readSpec(file);
       const result = read instanceof Error ? read : parseSpec(read);
       if (result instanceof Error)
-        return c.error({ code: "DIFFMAP", message: result.message });
+        return c.error({ code: "PRODUCTDOC", message: result.message });
       const { checkPreviewFiles } = await import("./previewBuild.js");
       const previews = await checkPreviewFiles(
         read instanceof Error ? file : read.dir,
         result.map((page) => page.document),
       );
       if (previews instanceof Error)
-        return c.error({ code: "DIFFMAP", message: previews.message });
+        return c.error({ code: "PRODUCTDOC", message: previews.message });
       return c.ok({
         file,
         valid: true,
@@ -227,11 +227,11 @@ cli
     ]),
     examples: [
       {
-        args: { file: ".diffmap/specs/sessions/" },
+        args: { file: ".productdoc/specs/sessions/" },
         description: "Public link → https://share.productdoc.dev/d/<id>",
       },
       {
-        args: { file: ".diffmap/specs/sessions/" },
+        args: { file: ".productdoc/specs/sessions/" },
         options: { stop: true },
         description: "Delete the link",
       },
@@ -265,7 +265,7 @@ cli
           error: result.name,
           reason: failureReason(result),
         });
-        return c.error({ code: "DIFFMAP", message: result.message });
+        return c.error({ code: "PRODUCTDOC", message: result.message });
       }
       track("share_result", {
         operation,
@@ -289,7 +289,7 @@ cli
         log: progress,
       });
       if (result instanceof Error)
-        return c.error({ code: "DIFFMAP", message: result.message });
+        return c.error({ code: "PRODUCTDOC", message: result.message });
       return c.ok(result);
     },
   })
@@ -345,10 +345,10 @@ cli
     }),
     async run(c) {
       trackCommand("list");
-      const instances = await listRunningDiffmaps();
+      const instances = await listRunningProductdocs();
       if (instances instanceof Error) {
         return c.error({
-          code: "DIFFMAP",
+          code: "PRODUCTDOC",
           message: instances.message,
         });
       }

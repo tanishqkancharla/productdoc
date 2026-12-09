@@ -1,14 +1,14 @@
 # Telemetry
 
-The productdoc CLI sends anonymous usage events to [PostHog](https://posthog.com) so we can see which commands and viewer features people use and where they run into problems. This file lists everything it sends. Turn it off with `DIFFMAP_TELEMETRY=0` (or `false`) or `DO_NOT_TRACK=1`; it is also off when `CI` is set.
+The productdoc CLI sends anonymous usage events to [PostHog](https://posthog.com) so we can see which commands and viewer features people use and where they run into problems. This file lists everything it sends. Turn it off with `PRODUCTDOC_TELEMETRY=0` (or `false`), `DIFFMAP_TELEMETRY=0` (or `false`), or `DO_NOT_TRACK=1`; it is also off when `CI`, `PRODUCTDOC_DEV=1`, or `DIFFMAP_DEV=1` is set.
 
-Events never include file paths, spec contents, comment text, copied text, error messages, or anything else from your repository. Specs shared on diffmap.dev send nothing to PostHog.
+Events never include file paths, spec contents, comment text, copied text, error messages, or anything else from your repository. Shared documents on share.productdoc.dev and legacy diffmap.dev links send nothing to PostHog.
 
 ## Every event
 
 | Property      | Value                                                                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `distinct_id` | A random ID stored in `~/.config/diffmap/telemetry-id` (or under `$XDG_CONFIG_HOME`)                                                                                                                                      |
+| `distinct_id` | A random ID stored in `~/.config/productdoc/telemetry-id` (or under `$XDG_CONFIG_HOME`). Existing installations that already have `~/.config/diffmap/telemetry-id` keep reading that ID so retention stays continuous.    |
 | `product`     | Always `product-docs` for this runtime; environment variables and browser input cannot relabel it                                                                                                                         |
 | `surface`     | `cli` for command events or `viewer` for actions forwarded by the local viewer; assigned by the CLI, not browser input                                                                                                    |
 | `version`     | The productdoc version                                                                                                                                                                                                    |
@@ -17,17 +17,17 @@ Events never include file paths, spec contents, comment text, copied text, error
 | `run_id`      | A random ID made fresh each time productdoc runs, so a command, its result, and the viewer events it forwards can be matched up                                                                                           |
 | `invoked_by`  | The coding agent that ran the command: `amp`, `claude-code`, `codex`, `cursor`, `gemini-cli`, `opencode`, `other-agent`, `terminal`, or `unknown`. Read from variables such as `CLAUDECODE`; their values are never sent. |
 
-Productdoc uses the existing PostHog project, event names, anonymous installation ID, and opt-outs. The `diffmap` config directory and `DIFFMAP_TELEMETRY` setting are deliberately retained so existing identity and privacy choices survive migration. This runtime always identifies as `product-docs`, including forwarded viewer events; no environment marker is needed. Existing published Diffmap releases are unchanged, and historical events without the product property remain legacy/unattributed rather than being retroactively relabeled.
+Productdoc uses the existing PostHog project, event names, and opt-outs. `DIFFMAP_TELEMETRY=0` (and `false`) and `DIFFMAP_DEV=1` keep working permanently alongside `PRODUCTDOC_TELEMETRY` and `PRODUCTDOC_DEV`, and an existing `~/.config/diffmap/telemetry-id` is always read first so existing identity and privacy choices survive migration. This runtime always identifies as `product-docs`, including forwarded viewer events; no environment marker is needed. Existing published Diffmap releases are unchanged, and historical events without the product property remain legacy/unattributed rather than being retroactively relabeled.
 
-This identifies runtime usage, not proof of skill installation, automatic activation, document completion, or reader comprehension. Historical events without these properties remain unattributed. Website reporting and browser-to-CLI identity linking are not added by this change.
+This identifies runtime usage, not proof of skill installation, automatic activation, document completion, or reader comprehension. Historical events without these properties remain unattributed. Website reporting and browser-to-CLI identity linking are not collected.
 
 ## CLI events
 
-| Event          | When                           | Properties                                                                                                                                                                                                                                                                     |
-| -------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command_run`  | Any command runs               | `command`: `serve`, `validate`, `share`, `login`, `logout`, `guide`, `list`, or `update`                                                                                                                                                                                       |
-| `serve_result` | `serve` has started or failed  | `ok`; on failure, `error`: the error's type, such as `DiffmapFileError`, and `reason`: a code for what went wrong (see below); on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use |
-| `share_result` | `share` has finished or failed | `operation`: `share` or `stop`, and `ok`; on failure, `error`: the error's type, such as `ProductdocRequestError`, and `reason`: a code for what went wrong (see below); on a successful `share`, `pages` and `media`: how many pages and media files were uploaded            |
+| Event          | When                           | Properties                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command_run`  | Any command runs               | `command`: `serve`, `validate`, `share`, `login`, `logout`, `guide`, `list`, or `update`                                                                                                                                                                                                                                                  |
+| `serve_result` | `serve` has started or failed  | `ok`; on failure, `error`: the error's type, such as `ProductdocFileError` (earlier releases sent `DiffmapFileError`), and `reason`: a code for what went wrong (see below); on success, `pages`: how many pages the spec has, and `references` and `fence_<kind>` (such as `fence_mermaid`): how many of each its pages use              |
+| `share_result` | `share` has finished or failed | `operation`: `share` or `stop`, and `ok`; on failure, `error`: the error's type, such as `ProductdocRequestError` or `ProductdocShareError` (earlier releases sent `DiffmapShareError`), and `reason`: a code for what went wrong (see below); on a successful `share`, `pages` and `media`: how many pages and media files were uploaded |
 
 ## Viewer events
 
@@ -50,7 +50,7 @@ While `serve` runs, the local viewer reports these to its own `serve` process, w
 
 ## Failure reasons
 
-`reason` is always one of these codes, listed in `failureReasons` in [`src/errors.ts`](src/errors.ts). The error's message, which can hold paths or spec text, is never sent.
+`reason` is always one of these codes, listed in `failureReasons` in [`src/errors.ts`](src/errors.ts). The error's message, which can hold paths or spec text, is never sent. While error class names migrated from `Diffmap*Error` to `Productdoc*Error`, all `reason` codes remain unchanged for continuity across releases.
 
 | Codes                                                                                                                                                                   | What went wrong                                                             |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |

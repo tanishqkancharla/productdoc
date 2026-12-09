@@ -112,7 +112,7 @@ export function PageLinks() {
       </a>
     );
   return (
-    <nav className={nav} aria-label="Pages" data-diffmap-kind="page-links">
+    <nav className={nav} aria-label="Pages" data-productdoc-kind="page-links">
       {item(previous, "previous")}
       {item(next, "next")}
     </nav>

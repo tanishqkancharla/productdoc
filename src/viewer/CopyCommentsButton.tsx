@@ -54,7 +54,7 @@ export function CopyCommentsButton(props: {
             setCopied(true);
             trackViewerEvent({ event: "comments_copied" });
           },
-          (cause) => console.warn("diffmap copy failed", cause),
+          (cause) => console.warn("productdoc copy failed", cause),
         );
       }}
     >

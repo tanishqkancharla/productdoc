@@ -24,7 +24,7 @@ export function CodeDiff(props: { source: string; path?: string }) {
   );
 
   return (
-    <div className={shell} data-file-path={path} data-diffmap-kind="diff">
+    <div className={shell} data-file-path={path} data-productdoc-kind="diff">
       <PatchDiff
         patch={patch}
         disableWorkerPool

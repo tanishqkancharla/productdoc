@@ -5,7 +5,7 @@ import path from "node:path";
 import { devAppOrigin, isHtmlRef, parsePreviewFileRef } from "./parseFence.js";
 import { collectFences, type ViewerDocument } from "./parseViewer.js";
 
-/** `.product-doc/previews.json`: commands that write a repo's preview files as static files, with a `previews.html` that renders them. */
+/** `.productdoc/previews.json` (or legacy `.product-doc/previews.json`): commands that write a repo's preview files as static files, with a `previews.html` that renders them. */
 export type PreviewBuildConfig = {
   /** Writes the static files to $PRODUCT_DOC_OUT, then exits. */
   build: string;
@@ -14,28 +14,35 @@ export type PreviewBuildConfig = {
 };
 
 export type PreviewBuild = {
-  /** The directory holding `.product-doc/`; the commands run here. */
+  /** The directory holding `.productdoc/` (or legacy `.product-doc/`); the commands run here. */
   root: string;
   file: string;
   config: PreviewBuildConfig;
 };
 
 /** Where `serve` hosts the build's files. */
-export const PREVIEW_BUILD_PATH = "/__diffmap/previews/";
+export const PREVIEW_BUILD_PATH = "/__productdoc/previews/";
 
-/** The nearest `.product-doc/previews.json` at or above `specDir`, or why it can't be read. */
+const PREVIEW_CONFIG_FILES = [
+  ".productdoc/previews.json",
+  ".product-doc/previews.json",
+] as const;
+
+/** The nearest `.productdoc/previews.json` (or legacy `.product-doc/previews.json`) at or above `specDir`, or why it can't be read. */
 export async function findPreviewBuild(
   specDir: string,
 ): Promise<PreviewBuild | Error | undefined> {
   let dir = path.resolve(specDir);
   for (;;) {
-    const file = path.join(dir, ".product-doc", "previews.json");
-    const text = await fs.readFile(file, "utf8").catch(() => undefined);
-    if (text !== undefined) {
-      const config = parsePreviewBuildConfig(text);
-      return config instanceof Error
-        ? new Error(`${file}: ${config.message}`)
-        : { root: dir, file, config };
+    for (const rel of PREVIEW_CONFIG_FILES) {
+      const file = path.join(dir, rel);
+      const text = await fs.readFile(file, "utf8").catch(() => undefined);
+      if (text !== undefined) {
+        const config = parsePreviewBuildConfig(text);
+        return config instanceof Error
+          ? new Error(`${file}: ${config.message}`)
+          : { root: dir, file, config };
+      }
     }
     const parent = path.dirname(dir);
     if (parent === dir) return undefined;
@@ -55,7 +62,7 @@ function parsePreviewBuildConfig(text: string): PreviewBuildConfig | Error {
   const { build, watch } = value as Record<string, unknown>;
   if (typeof build !== "string" || build.trim() === "")
     return new Error(
-      'build is the command that writes the previews to $PRODUCT_DOC_OUT, such as "vite build --config .product-doc/vite.config.ts"',
+      'build is the command that writes the previews to $PRODUCT_DOC_OUT, such as "vite build --config .productdoc/vite.config.ts"',
     );
   if (watch !== undefined && typeof watch !== "string")
     return new Error("watch is a command string");
@@ -239,7 +246,7 @@ export async function buildSpecPreviews(
   if (build instanceof Error) return build;
   if (build === undefined)
     return new Error(
-      `preview "${refs[0]!.line}" names a preview file, which needs a preview build: add .product-doc/previews.json at the repo root. \`npx product-doc@latest guide previews\` shows how`,
+      `preview "${refs[0]!.line}" names a preview file, which needs a preview build: add .productdoc/previews.json at the repo root. \`npx product-doc@latest guide previews\` shows how`,
     );
   const built = await buildPreviews(build, outDir);
   return built ?? build;

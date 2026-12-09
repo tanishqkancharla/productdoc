@@ -30,7 +30,7 @@ export function CallStackDiff(
     "typescript",
   );
   return (
-    <figure className={shell} data-diffmap-kind="callstack">
+    <figure className={shell} data-productdoc-kind="callstack">
       {props.title !== undefined && (
         <figcaption className={titleClassName}>{props.title}</figcaption>
       )}

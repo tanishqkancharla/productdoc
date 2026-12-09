@@ -3,8 +3,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { configCandidates, deploymentUrl } from "../../diffmapConfig.js";
-import { readDiffmapConfig } from "../../readDiffmapConfig.js";
+import { configCandidates, deploymentUrl } from "../../productdocConfig.js";
+import { loadSpecFiles } from "../../preview/protocol.js";
+import { readProductdocConfig } from "../../readProductdocConfig.js";
 import { parseFlow } from "../../parseFence.js";
 import { parseViewerDocument } from "../../parseViewer.js";
 import { storyLabel, storyLabelFromId } from "./config.ts";
@@ -132,29 +133,63 @@ test("stories read by name, from the page or from their IDs", () => {
   );
 });
 
-test(".diffmap/config.json is found above the spec and checked", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "diffmap-config-"));
-  const spec = path.join(root, ".diffmap", "specs", "login");
-  await fs.mkdir(spec, { recursive: true });
-  assert.deepEqual(await readDiffmapConfig(spec), {
-    file: undefined,
-    config: {},
-  });
+test(".productdoc/config.json and legacy .diffmap/config.json are found above the spec and checked", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-config-"));
+  try {
+    const spec = path.join(root, ".productdoc", "specs", "login");
+    await fs.mkdir(spec, { recursive: true });
+    assert.deepEqual(await readProductdocConfig(spec), {
+      file: undefined,
+      config: {},
+    });
 
-  const file = path.join(root, ".diffmap", "config.json");
-  const config = {
-    previews: { local: "http://127.0.0.1:5200/previews.html" },
-    flows: { transitions: "render", viewport: { width: 1024, height: 720 } },
-  };
-  await fs.writeFile(file, JSON.stringify(config));
-  assert.deepEqual(await readDiffmapConfig(spec), { file, config });
+    // Legacy .diffmap/config.json works when no .productdoc/config.json exists.
+    const legacyFile = path.join(root, ".diffmap", "config.json");
+    const legacyConfig = {
+      previews: { local: "http://127.0.0.1:5200/previews.html" },
+      flows: { transitions: "render", viewport: { width: 1024, height: 720 } },
+    };
+    await fs.mkdir(path.dirname(legacyFile), { recursive: true });
+    await fs.writeFile(legacyFile, JSON.stringify(legacyConfig));
+    assert.deepEqual(await readProductdocConfig(spec), {
+      file: legacyFile,
+      config: legacyConfig,
+    });
 
-  await fs.writeFile(
-    file,
-    JSON.stringify({ flows: { transitions: "animate" } }),
-  );
-  const wrong = await readDiffmapConfig(spec);
-  assert.ok("error" in wrong);
+    // At the same directory, .productdoc/config.json wins over .diffmap/config.json.
+    const newFile = path.join(root, ".productdoc", "config.json");
+    const newConfig = {
+      previews: { local: "http://127.0.0.1:5300/previews.html" },
+    };
+    await fs.writeFile(newFile, JSON.stringify(newConfig));
+    assert.deepEqual(await readProductdocConfig(spec), {
+      file: newFile,
+      config: newConfig,
+    });
+
+    // Invalid .productdoc/config.json stops with an error rather than silently falling back to legacy.
+    await fs.writeFile(
+      newFile,
+      JSON.stringify({ flows: { transitions: "animate" } }),
+    );
+    const wrong = await readProductdocConfig(spec);
+    assert.ok("error" in wrong);
+    assert.equal(wrong.file, newFile);
+
+    // Nearest directory wins over parent directory even if the nearest config uses legacy spelling.
+    const nestedLegacy = path.join(spec, ".diffmap", "config.json");
+    const nestedConfig = {
+      previews: { local: "http://127.0.0.1:5400/previews.html" },
+    };
+    await fs.mkdir(path.dirname(nestedLegacy), { recursive: true });
+    await fs.writeFile(nestedLegacy, JSON.stringify(nestedConfig));
+    assert.deepEqual(await readProductdocConfig(spec), {
+      file: nestedLegacy,
+      config: nestedConfig,
+    });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 test("a pull request's preview deployment URL is filled from the pull request", () => {
@@ -183,11 +218,58 @@ test("a pull request's preview deployment URL is filled from the pull request", 
 });
 
 test("on GitHub, the config nearest the spec wins, up to the repo root", () => {
-  assert.deepEqual(configCandidates(".diffmap/specs/login"), [
-    ".diffmap/specs/login/.diffmap/config.json",
-    ".diffmap/specs/.diffmap/config.json",
-    ".diffmap/.diffmap/config.json",
+  assert.deepEqual(configCandidates(".productdoc/specs/login"), [
+    ".productdoc/specs/login/.productdoc/config.json",
+    ".productdoc/specs/login/.diffmap/config.json",
+    ".productdoc/specs/.productdoc/config.json",
+    ".productdoc/specs/.diffmap/config.json",
+    ".productdoc/.productdoc/config.json",
+    ".productdoc/.diffmap/config.json",
+    ".productdoc/config.json",
     ".diffmap/config.json",
   ]);
-  assert.deepEqual(configCandidates(""), [".diffmap/config.json"]);
+  assert.deepEqual(configCandidates(""), [
+    ".productdoc/config.json",
+    ".diffmap/config.json",
+  ]);
+});
+
+test("loadSpecFiles matches Vite-normalized keys from .productdoc/ without colliding with .diffmap/", async () => {
+  const productdocMod = { default: { title: "ProductdocButton" } };
+  const diffmapMod = { default: { title: "DiffmapButton" } };
+  const otherMod = { default: { title: "Other" } };
+  const files = {
+    "./specs/buttons/media/Button.preview.tsx": async () => productdocMod,
+    "./specs/other/media/Other.preview.tsx": async () => otherMod,
+    "../.diffmap/specs/buttons/media/Button.preview.tsx": async () =>
+      diffmapMod,
+  };
+
+  const productdocLoaded = await loadSpecFiles(
+    files,
+    ".productdoc/specs/buttons",
+  );
+  assert.deepEqual(productdocLoaded.problems, []);
+  assert.deepEqual(productdocLoaded.modules, {
+    "media/Button.preview.tsx": productdocMod,
+  });
+
+  const diffmapLoaded = await loadSpecFiles(files, ".diffmap/specs/buttons");
+  assert.deepEqual(diffmapLoaded.problems, []);
+  assert.deepEqual(diffmapLoaded.modules, {
+    "media/Button.preview.tsx": diffmapMod,
+  });
+
+  // Root-level Vite configs still emit ../.productdoc/specs/... keys.
+  const fromRoot = await loadSpecFiles(
+    {
+      "../../.productdoc/specs/buttons/media/Button.preview.tsx": async () =>
+        productdocMod,
+    },
+    ".productdoc/specs/buttons",
+  );
+  assert.deepEqual(fromRoot.problems, []);
+  assert.deepEqual(fromRoot.modules, {
+    "media/Button.preview.tsx": productdocMod,
+  });
 });

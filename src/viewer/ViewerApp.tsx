@@ -97,7 +97,7 @@ export function ViewerApp(props: {
   const parsedTitle =
     props.title ??
     viewerDocument.headings.find((heading) => heading.level === 1)?.text ??
-    "diffmap";
+    "productdoc";
   const spec = props.spec;
   const title = isMultiPage(spec)
     ? spec.title
@@ -158,8 +158,8 @@ export function ViewerApp(props: {
     return (
       <StatusPage tone="neutral" icon={Close} title="Server closed">
         <P>
-          You closed the server for {title}. Run diffmap serve again to reopen
-          it.
+          You closed the server for {title}. Run product-doc serve again to
+          reopen it.
         </P>
       </StatusPage>
     );
@@ -203,7 +203,7 @@ export function ViewerApp(props: {
                   <div
                     className={reconnecting}
                     role="status"
-                    title="The diffmap server stopped. This page reloads when diffmap serve runs again."
+                    title="The productdoc server stopped. This page reloads when product-doc serve runs again."
                   >
                     <ActivityIndicator size="xs" variant="muted" />
                     Server stopped · reconnecting
@@ -233,7 +233,7 @@ export function ViewerApp(props: {
                       <div
                         ref={contentRef}
                         className={content}
-                        data-diffmap-kind="page"
+                        data-productdoc-kind="page"
                       >
                         <ComarkView
                           document={viewerDocument}
@@ -297,10 +297,10 @@ function useViewerMeta(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     // oxlint-disable-next-line typescript/no-floating-promises -- React effects cannot await; this request owns the metadata update.
-    void fetch("/__diffmap/meta")
+    void fetch("/__productdoc/meta")
       .then((response) => response.json())
       .then((value) => {
-        // SAFETY: the diffmap CLI serves this shape from extractTitle.
+        // SAFETY: the productdoc CLI serves this shape from extractTitle.
         setMeta(value as ViewerMeta);
       });
   }, [enabled]);
@@ -322,11 +322,12 @@ function useDelayed(value: boolean, ms: number) {
 }
 
 async function closeViewer() {
-  await fetch("/__diffmap/shutdown", { method: "POST" });
+  await fetch("/__productdoc/shutdown", { method: "POST" });
 }
 
 /** Up to 1.5x the prose column, centered on it, inside the article (`100cqw`) and clear of the TOC. */
-const wideMediaWidth = "min(150%, 100cqw - 2 * var(--diffmap-wide-inset, 0px))";
+const wideMediaWidth =
+  "min(150%, 100cqw - 2 * var(--productdoc-wide-inset, 0px))";
 
 const styles = {
   shell: style(flex({ direction: "column" }), {
@@ -374,13 +375,13 @@ const styles = {
     minWidth: 0,
     overflow: "hidden",
     backgroundColor: backgroundColor.app,
-    "--diffmap-columns": "minmax(0, 1fr)",
-    "--diffmap-areas": '"article"',
-    gridTemplateColumns: "var(--diffmap-columns)",
-    gridTemplateAreas: "var(--diffmap-areas)",
+    "--productdoc-columns": "minmax(0, 1fr)",
+    "--productdoc-areas": '"article"',
+    gridTemplateColumns: "var(--productdoc-columns)",
+    gridTemplateAreas: "var(--productdoc-areas)",
     "&[data-has-source-diffs='true']": {
-      "--diffmap-columns": "minmax(0, 1fr) minmax(0, 1fr)",
-      "--diffmap-areas": '"article diff"',
+      "--productdoc-columns": "minmax(0, 1fr) minmax(0, 1fr)",
+      "--productdoc-areas": '"article diff"',
     },
     "@media (max-width: 900px)": {
       gridTemplateColumns: "minmax(0, 1fr)",
@@ -409,16 +410,16 @@ const styles = {
     maxWidth: "none",
     minWidth: 0,
     // How far wide media stays from each side of the article, clear of the TOC.
-    "--diffmap-wide-inset": "0px",
+    "--productdoc-wide-inset": "0px",
     "&[data-has-toc='true']": {
-      gridTemplateColumns: `var(--diffmap-toc-columns, minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr) minmax(0, ${proseMaxWidth}) minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr))`,
-      "--diffmap-wide-inset": `${String(TOC_SIDE_MARGIN_PX)}px`,
+      gridTemplateColumns: `var(--productdoc-toc-columns, minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr) minmax(0, ${proseMaxWidth}) minmax(${String(TOC_SIDE_MARGIN_PX)}px, 1fr))`,
+      "--productdoc-wide-inset": `${String(TOC_SIDE_MARGIN_PX)}px`,
     },
-    "&:has(> [data-diffmap-kind='toc'][data-docked='true'])": {
-      "--diffmap-wide-inset": `${String(TOC_DOCKED_MAX_WIDTH_PX)}px`,
+    "&:has(> [data-productdoc-kind='toc'][data-docked='true'])": {
+      "--productdoc-wide-inset": `${String(TOC_DOCKED_MAX_WIDTH_PX)}px`,
     },
     "@media (max-width: 600px)": {
-      "--diffmap-toc-columns": "0 minmax(0, 1fr) 0",
+      "--productdoc-toc-columns": "0 minmax(0, 1fr) 0",
     },
   }),
   // The prose column: the page, then its links to the previous and next pages.
@@ -441,9 +442,9 @@ const styles = {
     },
     // Previews, galleries, and HTML fill the wide column; an image or diagram
     // grows to its own width but no wider.
-    "& > :is([data-diffmap-kind='preview'], [data-diffmap-kind='gallery'], [data-diffmap-kind='html'], :has(> [data-diffmap-kind='flow']))":
+    "& > :is([data-productdoc-kind='preview'], [data-productdoc-kind='gallery'], [data-productdoc-kind='html'], :has(> [data-productdoc-kind='flow']))":
       { width: wideMediaWidth, minWidth: "100%", alignSelf: "center" },
-    "& > :is([data-diffmap-kind='media'], :has(> [data-diffmap-kind='mermaid']))":
+    "& > :is([data-productdoc-kind='media'], :has(> [data-productdoc-kind='mermaid']))":
       {
         width: "max-content",
         minWidth: "100%",

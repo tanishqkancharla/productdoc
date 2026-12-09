@@ -30,7 +30,7 @@ const tonePalette = {
 } as const;
 
 /**
- * A full page that stands in for a spec diffmap could not show: what happened,
+ * A full page that stands in for a spec productdoc could not show: what happened,
  * why, and what the reader can do about it.
  */
 export function StatusPage(props: {
@@ -45,7 +45,7 @@ export function StatusPage(props: {
   actions?: ReactNode;
   /** Shown under the actions, such as the pages a reader can open instead. */
   footer?: ReactNode;
-  /** Defaults to diffmap's. */
+  /** Defaults to productdoc's. */
   wordmark?: ReactNode;
 }) {
   const shell = useStyles(styles.shell);
@@ -60,7 +60,7 @@ export function StatusPage(props: {
   return (
     <div className={shell}>
       <header className={header}>
-        <div className={wordmark}>{props.wordmark ?? "diffmap"}</div>
+        <div className={wordmark}>{props.wordmark ?? "productdoc"}</div>
       </header>
       <main className={body}>
         <div className={column}>
@@ -123,7 +123,7 @@ export function StatusCode(props: { children: string }) {
   return <code className={className}>{props.children}</code>;
 }
 
-/** A spec page diffmap could not parse, with the parser's message under the file's name. */
+/** A spec page productdoc could not parse, with the parser's message under the file's name. */
 export function SpecErrorPage(props: {
   title?: string;
   file: string;
@@ -154,7 +154,7 @@ export function StatusLoading(props: { label?: string }) {
   return (
     <div className={shell}>
       <header className={header}>
-        <div className={wordmark}>diffmap</div>
+        <div className={wordmark}>productdoc</div>
       </header>
       <main className={body}>
         <LoadingScreen progressLabel={props.label} />

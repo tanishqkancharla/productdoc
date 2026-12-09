@@ -1,4 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  legacyStorageKey,
+  readMigratedStorage,
+  writeMigratedStorage,
+} from "./storage.ts";
 import { trackViewerEvent } from "./telemetry.ts";
 
 /** Text the reader highlighted on the page, found again by its quote and surroundings. */
@@ -68,7 +73,7 @@ export function useComments() {
 
 /** The localStorage key for one page's comments, by its URL path. */
 export function commentsKey(pathname: string) {
-  return `diffmap-comments:${pathname}`;
+  return `productdoc-comments:${pathname}`;
 }
 
 /** Comments for one page, saved in localStorage under `key`. */
@@ -78,10 +83,13 @@ export function useCommentStore(key: string): CommentStore {
   const [activeId, setActiveId] = useState<string>();
   useEffect(() => {
     try {
-      if (comments.length === 0) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(comments));
+      writeMigratedStorage(
+        key,
+        legacyStorageKey(key),
+        comments.length === 0 ? undefined : JSON.stringify(comments),
+      );
     } catch (cause) {
-      console.warn("diffmap could not save comments", cause);
+      console.warn("productdoc could not save comments", cause);
     }
   }, [key, comments]);
   return useMemo<CommentStore>(
@@ -120,8 +128,8 @@ export function useCommentStore(key: string): CommentStore {
 
 export function loadComments(key: string): ReviewComment[] {
   try {
-    const saved = localStorage.getItem(key);
-    if (saved === null) return [];
+    const saved = readMigratedStorage(key, legacyStorageKey(key));
+    if (saved === undefined) return [];
     // SAFETY: only useCommentStore writes this key, with this shape.
     return JSON.parse(saved) as ReviewComment[];
   } catch {

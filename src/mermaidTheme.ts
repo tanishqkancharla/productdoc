@@ -4,14 +4,14 @@
  * values; beautiful-mermaid lays a diagram out the same for any of them.
  */
 export const THEME_SLOTS = {
-  bg: "var(--diffmap-mermaid-bg)",
-  fg: "var(--diffmap-mermaid-fg)",
-  accent: "var(--diffmap-mermaid-accent)",
-  muted: "var(--diffmap-mermaid-muted)",
-  surface: "var(--diffmap-mermaid-surface)",
-  border: "var(--diffmap-mermaid-border)",
+  bg: "var(--productdoc-mermaid-bg)",
+  fg: "var(--productdoc-mermaid-fg)",
+  accent: "var(--productdoc-mermaid-accent)",
+  muted: "var(--productdoc-mermaid-muted)",
+  surface: "var(--productdoc-mermaid-surface)",
+  border: "var(--productdoc-mermaid-border)",
   // Spaces make its URL-encoded form, in the font import, differ from the plain one.
-  font: "diffmap mermaid font",
+  font: "productdoc mermaid font",
 };
 
 export type MermaidTheme = Record<keyof typeof THEME_SLOTS, string>;

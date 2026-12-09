@@ -157,10 +157,16 @@ export type Changes = {
   sources?: Record<string, string>;
 };
 
+const SPEC_METADATA_DIRS = new Set([".productdoc", ".diffmap", ".product-doc"]);
+
 /** Spec metadata is not part of the code review; match directories, not substrings. */
 export function summaryFiles(files: ChangedFile[]) {
   return files.filter(
-    (file) => !file.path.split("/").slice(0, -1).includes(".diffmap"),
+    (file) =>
+      !file.path
+        .split("/")
+        .slice(0, -1)
+        .some((segment) => SPEC_METADATA_DIRS.has(segment)),
   );
 }
 

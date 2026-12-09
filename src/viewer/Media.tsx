@@ -31,9 +31,9 @@ import { fenceTitle, pierreShell } from "./pierre.js";
 /** Turns a path written in the spec into a URL. Remote URLs never reach it. */
 export const MediaResolverContext = createContext((src: string) => src);
 
-/** `/__diffmap/media` serves a path relative to the spec from the local server. */
+/** `/__productdoc/media` serves a path relative to the spec from the local server. */
 export function localMediaUrl(src: string) {
-  return `/__diffmap/media?${new URLSearchParams({ path: src }).toString()}`;
+  return `/__productdoc/media?${new URLSearchParams({ path: src }).toString()}`;
 }
 
 type MediaProps = {
@@ -213,7 +213,7 @@ export function MediaCard(props: { item: ViewerElement }) {
     title: props.item.attrs.title,
   };
   return (
-    <figure className={frame} data-diffmap-kind="media">
+    <figure className={frame} data-productdoc-kind="media">
       <figcaption className={header}>
         <Text
           size="xs"
@@ -259,7 +259,7 @@ function GalleryGrid(props: {
   return (
     <div
       className={className}
-      data-diffmap-kind="gallery"
+      data-productdoc-kind="gallery"
       style={{
         gridTemplateColumns:
           props.columns === undefined
@@ -319,7 +319,7 @@ function Carousel(props: {
   return (
     <figure
       className={frame}
-      data-diffmap-kind="gallery"
+      data-productdoc-kind="gallery"
       aria-roledescription="carousel"
       aria-label={props.title}
       // Capture: Maui's Button stops arrow keys from bubbling.

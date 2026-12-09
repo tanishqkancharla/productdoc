@@ -10,7 +10,7 @@ export function enableViewerTelemetry() {
 /** Reports one action by name and fixed values; nothing from the spec is sent. */
 export function trackViewerEvent(event: ViewerEvent) {
   if (!enabled) return;
-  fetch("/__diffmap/telemetry", {
+  fetch("/__productdoc/telemetry", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(event),

@@ -1,6 +1,6 @@
 import { colors } from "maui";
 import type { DiagramAnnotation } from "../diagramAnnotations.js";
-import { DiffmapAnnotationError } from "../errors.js";
+import { ProductdocAnnotationError } from "../errors.js";
 
 /**
  * Arrowhead colors for edges that are not plain gray: changed in a diff,
@@ -30,7 +30,7 @@ export function linkDiagram(svg: string, links: DiagramAnnotation[]) {
           )
         : edges.slice(Number(link.id), Number(link.id) + 1);
     if (elements.length === 0)
-      return new DiffmapAnnotationError({
+      return new ProductdocAnnotationError({
         reason: `Mermaid ${link.target}:${link.id} does not exist in this diagram.`,
         failureReason: "mermaid_reference",
       });

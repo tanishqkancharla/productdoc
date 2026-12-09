@@ -291,7 +291,7 @@ function Details(props: { summary: string; children: ReactNode }) {
   return (
     <details className={className}>
       <summary className={summaryClassName}>{props.summary}</summary>
-      <div className="diffmap-details-content">{props.children}</div>
+      <div className="productdoc-details-content">{props.children}</div>
     </details>
   );
 }
@@ -307,14 +307,14 @@ function TaskListItem(props: { node: ViewerElement; children: ReactNode }) {
         .join(" ")}
       data-task=""
     >
-      <span className="diffmap-task-checkbox">
+      <span className="productdoc-task-checkbox">
         <Checkbox
           label={nodeText(props.node)}
           checked={checked}
           setChecked={setChecked}
         />
       </span>
-      <div className="diffmap-task-content">{props.children}</div>
+      <div className="productdoc-task-content">{props.children}</div>
     </li>
   );
 }
@@ -365,7 +365,7 @@ const detailsSummaryClass = style(radius.sm, focusRing(), {
 });
 
 const detailsClass = style({
-  "& > .diffmap-details-content": {
+  "& > .productdoc-details-content": {
     display: "flex",
     flexDirection: "column",
     gap: spacing.value(8),
@@ -378,15 +378,15 @@ const taskListItemClass = style({
   gridTemplateColumns: "auto minmax(0, 1fr)",
   alignItems: "start",
   columnGap: spacing.value(3),
-  "& > .diffmap-task-checkbox": {
+  "& > .productdoc-task-checkbox": {
     display: "flex",
     alignItems: "center",
     minHeight: "1lh",
   },
-  "& > .diffmap-task-content": {
+  "& > .productdoc-task-content": {
     minWidth: 0,
   },
-  "& .diffmap-task-checkbox label > span:last-child": {
+  "& .productdoc-task-checkbox label > span:last-child": {
     position: "absolute",
     width: "1px",
     height: "1px",

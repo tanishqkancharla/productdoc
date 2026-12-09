@@ -82,7 +82,7 @@ function tocEntries(
   if (!isMultiPage(spec)) return onPage;
   return spec.pages.flatMap((page) => [
     {
-      id: `diffmap-page:${page.slug}`,
+      id: `productdoc-page:${page.slug}`,
       text: page.title,
       level: 1 as const,
       page,
@@ -153,14 +153,14 @@ export function TableOfContents(props: {
     <>
       <nav
         ref={navRef}
-        id="diffmap-toc"
+        id="productdoc-toc"
         className={railClass}
         aria-label="Table of contents"
-        data-diffmap-kind="toc"
+        data-productdoc-kind="toc"
         data-docked={docked ? "true" : "false"}
       >
         {docked ? (
-          <div className={dockedClass} data-diffmap-kind="toc-list">
+          <div className={dockedClass} data-productdoc-kind="toc-list">
             {list}
           </div>
         ) : (
@@ -268,7 +268,7 @@ function TocRail(props: {
         <span
           key={heading.id}
           className={lineClass}
-          data-diffmap-kind="toc-line"
+          data-productdoc-kind="toc-line"
           data-level={heading.level}
           data-current={
             props.activeId === heading.id || heading.currentPage === true
@@ -289,7 +289,7 @@ function TocRail(props: {
             : { opacity: 0, scale: reduceMotion ? 1 : 0.94 }
         }
         transition={reduceMotion ? cardReduced : open ? cardEnter : cardExit}
-        data-diffmap-kind="toc-card"
+        data-productdoc-kind="toc-card"
         data-open={open ? "true" : "false"}
         aria-hidden={!open}
         inert={!open}
@@ -329,7 +329,7 @@ function TocEntry(props: TocListProps & { item: TocItem }) {
         <a
           className={linkClass}
           href={props.pageHref(page)}
-          data-diffmap-kind="toc-page"
+          data-productdoc-kind="toc-page"
           aria-current={props.item.currentPage === true ? "page" : undefined}
           onClick={(event) => props.onPage(event, page)}
         >
@@ -500,7 +500,7 @@ const styles = {
     alignItems: "flex-start",
     gap: "12px",
     pointerEvents: "auto",
-    "&[data-open='true'] [data-diffmap-kind='toc-line']": {
+    "&[data-open='true'] [data-productdoc-kind='toc-line']": {
       opacity: 0,
     },
   }),
@@ -595,7 +595,7 @@ const styles = {
       "&[aria-current='location']:hover": {
         backgroundColor: colors.accent[4],
       },
-      "&[data-diffmap-kind='toc-page']": {
+      "&[data-productdoc-kind='toc-page']": {
         color: colors.gray[12],
         fontWeight: 500,
       },

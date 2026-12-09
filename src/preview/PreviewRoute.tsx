@@ -37,7 +37,7 @@ const PACED_DELAY_MS = 35;
 /**
  * Renders the story named by `?story=` with Storybook's portable stories API, inside the app's own build.
  * The app applies its Storybook preview with `setProjectAnnotations` first, so decorators and providers wrap each story.
- * Framed by a diffmap viewer, it also answers the viewer's messages and reports each story it shows.
+ * Framed by a productdoc viewer, it also answers the viewer's messages and reports each story it shows.
  *
  * A flow state comes with its path, the stories from the flow's first story to it. Each story after the first is one step:
  * its play function starts from what the story before it shows. To reach a state the page renders the first story and

@@ -4,7 +4,7 @@
  * and GitHub viewers all order pages with these functions, so this file stays
  * free of Node imports.
  */
-import { DiffmapSpecError } from "./errors.js";
+import { ProductdocSpecError } from "./errors.js";
 
 export type SpecPage = {
   /** File name in the spec's directory, such as `02-write-through.md`. */
@@ -47,7 +47,7 @@ export function makeSpec<File extends { file: string; source: string }>(
   const markdown = files.filter((entry) => isMarkdownFile(entry.file));
   const cover = markdown.find((entry) => COVER.test(entry.file));
   if (cover === undefined) {
-    return new DiffmapSpecError({
+    return new ProductdocSpecError({
       path: dir,
       reason:
         "no README.md. A spec's README.md is its cover: the problem, the solution, goals, and non-goals",
@@ -59,7 +59,7 @@ export function makeSpec<File extends { file: string; source: string }>(
     if (entry === cover) continue;
     const match = NUMBERED.exec(entry.file);
     if (match === null) {
-      return new DiffmapSpecError({
+      return new ProductdocSpecError({
         path: dir,
         reason: `${entry.file} needs a number prefix that sets its place in the spec, as in 01-${entry.file}`,
         failureReason: "page_unnumbered",
@@ -74,7 +74,7 @@ export function makeSpec<File extends { file: string; source: string }>(
   for (const { entry, slug } of numbered) {
     const other = slugs.get(slug.toLowerCase());
     if (other !== undefined) {
-      return new DiffmapSpecError({
+      return new ProductdocSpecError({
         path: dir,
         reason: `${other} and ${entry.file} have the same name after their numbers, so they would share the URL /${slug}`,
         failureReason: "page_url_clash",

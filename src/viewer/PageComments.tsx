@@ -109,8 +109,8 @@ export function PageComments(props: {
     };
     for (const comment of comments) place(comment.id, comment.anchor);
     if (draft !== undefined) place(DRAFT, draft);
-    paintHighlight("diffmap-comment", highlighted);
-    paintHighlight("diffmap-comment-active", active);
+    paintHighlight("productdoc-comment", highlighted);
+    paintHighlight("productdoc-comment-active", active);
     const next: Layout = {
       width: origin.width,
       contentLeft: contentRect.left - origin.left,
@@ -151,8 +151,8 @@ export function PageComments(props: {
       cancelAnimationFrame(frame);
       resize.disconnect();
       mutation.disconnect();
-      paintHighlight("diffmap-comment", []);
-      paintHighlight("diffmap-comment-active", []);
+      paintHighlight("productdoc-comment", []);
+      paintHighlight("productdoc-comment-active", []);
     };
   }, [props.contentRef]);
 
@@ -362,10 +362,10 @@ export function PageComments(props: {
 
 /** Highlights for comment ranges; add to the page content's styles. */
 export const commentHighlightStyle = style({
-  "& ::highlight(diffmap-comment), &::highlight(diffmap-comment)": {
+  "& ::highlight(productdoc-comment), &::highlight(productdoc-comment)": {
     backgroundColor: colors.amberAlpha[5],
   },
-  "& ::highlight(diffmap-comment-active), &::highlight(diffmap-comment-active)":
+  "& ::highlight(productdoc-comment-active), &::highlight(productdoc-comment-active)":
     {
       backgroundColor: colors.amberAlpha[8],
     },

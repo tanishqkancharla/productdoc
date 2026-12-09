@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { DiffmapShareError } from "./errors.js";
+import { ProductdocShareError } from "./errors.js";
 import { extractGistId, gistViewerUrl } from "./gist/route.ts";
 import {
   GIST_CHANGES_FILE,
@@ -44,7 +44,7 @@ export async function shareMarkdownFile(input: {
     // A gist holds only text files, so the hosted viewer has no local media to load.
     const localMedia = collectMedia(page.document.nodes).filter(isLocalMedia);
     if (localMedia.length > 0) {
-      return new DiffmapShareError({
+      return new ProductdocShareError({
         reason: `a shared gist cannot show local images or videos (${localMedia.join(", ")} in ${page.file}). Link them by https URL, or view the spec with serve`,
       });
     }
@@ -54,7 +54,7 @@ export async function shareMarkdownFile(input: {
   const { changes, files } = collected;
 
   const auth = await runGh(["auth", "status"]);
-  if (auth instanceof DiffmapShareError) return auth;
+  if (auth instanceof ProductdocShareError) return auth;
 
   const args = ["gist", "create"];
   if (input.isPublic) args.push("--public");
@@ -66,7 +66,7 @@ export async function shareMarkdownFile(input: {
   const snapshotDir =
     snapshots.length === 0
       ? undefined
-      : await fs.mkdtemp(path.join(os.tmpdir(), "diffmap-share-"));
+      : await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-share-"));
   if (snapshotDir !== undefined) {
     for (const snapshot of snapshots) {
       const snapshotPath = path.join(snapshotDir, snapshot.name);
@@ -78,18 +78,18 @@ export async function shareMarkdownFile(input: {
   const created = await runGh(args);
   if (snapshotDir !== undefined)
     await fs.rm(snapshotDir, { recursive: true, force: true });
-  if (created instanceof DiffmapShareError) return created;
+  if (created instanceof ProductdocShareError) return created;
 
   const combined = `${created.stderr}\n${created.stdout}`;
   const gistUrl = combined.match(/https:\/\/gist\.github\.com\/[^\s]+/)?.[0];
   if (gistUrl === undefined) {
-    return new DiffmapShareError({
+    return new ProductdocShareError({
       reason: "gh did not print a gist URL",
     });
   }
   const gistId = extractGistId(gistUrl);
   if (gistId === undefined) {
-    return new DiffmapShareError({
+    return new ProductdocShareError({
       reason: `could not parse gist id from ${gistUrl}`,
     });
   }
@@ -164,16 +164,16 @@ async function runGh(args: string[]) {
     });
   } catch (cause) {
     if (isErrnoException(cause) && cause.code === "ENOENT") {
-      return new DiffmapShareError({
+      return new ProductdocShareError({
         reason:
           "gh is not installed. Install GitHub CLI and run gh auth login.",
       });
     }
     const stderr = execStderr(cause);
     if (stderr.length > 0) {
-      return new DiffmapShareError({ reason: stderr.trim() });
+      return new ProductdocShareError({ reason: stderr.trim() });
     }
-    return new DiffmapShareError({
+    return new ProductdocShareError({
       reason: cause instanceof Error ? cause.message : "gh failed",
     });
   }

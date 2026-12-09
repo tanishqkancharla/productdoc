@@ -34,7 +34,7 @@ import type { FlowState } from "../../parseFence.js";
 import type { PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
 import { ReviewedCheckbox } from "../ReviewedCheckbox.tsx";
-import { storyLabel, storyLabelFromId, useDiffmapConfig } from "./config.ts";
+import { storyLabel, storyLabelFromId, useProductdocConfig } from "./config.ts";
 import {
   layoutFlow,
   stateAncestry,
@@ -64,7 +64,7 @@ export function FlowBlock(props: {
 }) {
   const { states } = props;
   const page = usePreviewPage();
-  const config = useDiffmapConfig();
+  const config = useProductdocConfig();
   const flows =
     config !== undefined && "config" in config
       ? config.config.flows
@@ -254,7 +254,7 @@ export function FlowBlock(props: {
 
   if ("message" in page)
     return (
-      <figure className={card} data-diffmap-kind="flow">
+      <figure className={card} data-productdoc-kind="flow">
         {props.title !== undefined && (
           <figcaption className={header}>{props.title}</figcaption>
         )}
@@ -340,7 +340,7 @@ export function FlowBlock(props: {
       <figure
         ref={figure}
         className={card}
-        data-diffmap-kind="flow"
+        data-productdoc-kind="flow"
         tabIndex={-1}
         aria-label={props.title ?? "Flow"}
         aria-modal={expanded || undefined}

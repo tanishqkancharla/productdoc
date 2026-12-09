@@ -8,7 +8,7 @@ import { pipeline, type Duplex } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
-import { readDiffmapConfig } from "./readDiffmapConfig.js";
+import { readProductdocConfig } from "./readProductdocConfig.js";
 import {
   PREVIEW_BUILD_PATH,
   findPreviewBuild,
@@ -19,8 +19,8 @@ import {
   writeInlinePreviews,
 } from "./previewBuild.js";
 import {
-  DiffmapFileError,
-  DiffmapServeError,
+  ProductdocFileError,
+  ProductdocServeError,
   failureReason,
   failureReasons,
 } from "./errors.js";
@@ -42,11 +42,11 @@ import {
 } from "./git.js";
 import type { Changes, Rev } from "./changes.js";
 import {
-  registerRunningDiffmap,
-  unregisterRunningDiffmap,
+  registerRunningProductdoc,
+  unregisterRunningProductdoc,
 } from "./registry.js";
 
-export type DiffmapServer = {
+export type ProductdocServer = {
   url: string;
   filePath: string;
   /** Changed files a commit's `changes` card leaves unlisted, one line per card. */
@@ -57,7 +57,7 @@ export type DiffmapServer = {
   closed: Promise<void>;
 };
 
-/** What the local viewer may report to `/__diffmap/telemetry`, with each property's allowed values; nothing from the spec. */
+/** What the local viewer may report to `/__productdoc/telemetry`, with each property's allowed values; nothing from the spec. */
 const viewerEventSchema = {
   viewer_opened: {},
   viewer_engaged: { trigger: ["time", "scroll"] },
@@ -156,18 +156,19 @@ export async function startServer(input: StartServerInput) {
   const specDir = read.dir;
   const foundBuild = await findPreviewBuild(specDir);
   if (foundBuild instanceof Error)
-    return new DiffmapServeError({
+    return new ProductdocServeError({
       reason: foundBuild.message,
       failureReason: "preview_build",
     });
   const previewBuild = foundBuild;
 
   const title = read.spec.title;
-  // DIFFMAP_DEV serves the viewer from source through Vite, with hot reload, for working on diffmap itself.
-  const dev = process.env.DIFFMAP_DEV === "1";
+  // PRODUCTDOC_DEV (or legacy DIFFMAP_DEV) serves the viewer from source through Vite, with hot reload, for working on productdoc itself.
+  const dev =
+    process.env.PRODUCTDOC_DEV === "1" || process.env.DIFFMAP_DEV === "1";
   if (!dev && !(await isFile(path.join(viewerDist, "index.html")))) {
-    return new DiffmapServeError({
-      reason: `the viewer is not built in ${viewerDist}. Run \`npm run build:viewer\`, or set DIFFMAP_DEV=1 to serve it from source`,
+    return new ProductdocServeError({
+      reason: `the viewer is not built in ${viewerDist}. Run \`npm run build:viewer\`, or set PRODUCTDOC_DEV=1 to serve it from source`,
       failureReason: "viewer_not_built",
     });
   }
@@ -282,8 +283,13 @@ export async function startServer(input: StartServerInput) {
     "upgrade",
     (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
       const requestUrl = parseRequestUrl(req.url);
-      if (requestUrl?.pathname !== "/__diffmap/events") {
-        // Vite's own listener answers its HMR socket in DIFFMAP_DEV.
+      if (requestUrl?.pathname === "/__diffmap/events") {
+        // Older tabs reconnect here before polling /__diffmap/meta; closing immediately lets them auto-reload into productdoc.
+        socket.destroy();
+        return;
+      }
+      if (requestUrl?.pathname !== "/__productdoc/events") {
+        // Vite's own listener answers its HMR socket in PRODUCTDOC_DEV / DIFFMAP_DEV.
         if (vite !== undefined) return;
         if (devApp !== undefined && isAllowedHost(req.headers.host))
           proxyDevAppUpgrade(devApp, req, socket, head);
@@ -337,7 +343,7 @@ export async function startServer(input: StartServerInput) {
       server.closeAllConnections();
     });
     if (registryPath !== undefined) {
-      const removed = await unregisterRunningDiffmap(registryPath);
+      const removed = await unregisterRunningProductdoc(registryPath);
       if (removed instanceof Error) console.error(removed.message);
     }
     closedBarrier.resolve();
@@ -351,7 +357,12 @@ export async function startServer(input: StartServerInput) {
   async function isDevAppRequest(req: http.IncomingMessage) {
     const dest = req.headers["sec-fetch-dest"];
     const pathname = parseRequestUrl(req.url)?.pathname ?? "/";
-    if (dest === "document" || pathname.startsWith("/__diffmap")) return false;
+    if (
+      dest === "document" ||
+      pathname.startsWith("/__productdoc") ||
+      pathname === "/__diffmap/meta"
+    )
+      return false;
     if (dest === "iframe") return true;
     if (vite !== undefined)
       return !/^\/(?:src\/|@|node_modules\/|__vite|index\.html$|$)/.test(
@@ -394,29 +405,29 @@ export async function startServer(input: StartServerInput) {
     if (
       req.method === "GET" &&
       (pathname === "/" ||
-        pathname === "/__diffmap/document" ||
-        pathname === "/__diffmap/file" ||
-        pathname === "/__diffmap/definition" ||
-        pathname === "/__diffmap/source" ||
-        pathname === "/__diffmap/changes" ||
-        pathname === "/__diffmap/deltas")
+        pathname === "/__productdoc/document" ||
+        pathname === "/__productdoc/file" ||
+        pathname === "/__productdoc/definition" ||
+        pathname === "/__productdoc/source" ||
+        pathname === "/__productdoc/changes" ||
+        pathname === "/__productdoc/deltas")
     ) {
       inactivityTimer?.refresh();
     }
     if (
       req.method === "GET" &&
-      !pathname.startsWith("/__diffmap") &&
+      !pathname.startsWith("/__productdoc") &&
       acceptsMarkdown(req.headers.accept)
     ) {
       await serveMarkdown({ filePath, page: pageSegment(pathname), res });
       return;
     }
-    if (req.method === "GET" && pathname === "/__diffmap/spec") {
+    if (req.method === "GET" && pathname === "/__productdoc/spec") {
       await serveSpec({ filePath, res });
       return;
     }
-    if (req.method === "GET" && pathname === "/__diffmap/config") {
-      const configRead = await readDiffmapConfig(specDir);
+    if (req.method === "GET" && pathname === "/__productdoc/config") {
+      const configRead = await readProductdocConfig(specDir);
       sendJson(
         res,
         JSON.stringify(
@@ -464,7 +475,7 @@ export async function startServer(input: StartServerInput) {
       await sendFile(req, res, file, { "cache-control": "no-cache" });
       return;
     }
-    if (req.method === "GET" && pathname === "/__diffmap/document") {
+    if (req.method === "GET" && pathname === "/__productdoc/document") {
       await serveDocument({
         filePath,
         page: requestUrl.searchParams.get("page") ?? "",
@@ -473,7 +484,7 @@ export async function startServer(input: StartServerInput) {
       });
       return;
     }
-    if (req.method === "POST" && pathname === "/__diffmap/telemetry") {
+    if (req.method === "POST" && pathname === "/__productdoc/telemetry") {
       // A JSON body needs a CORS preflight, which this server never grants, so only the viewer page can post here.
       const event = req.headers["content-type"]?.startsWith("application/json")
         ? await readViewerEvent(req)
@@ -483,7 +494,7 @@ export async function startServer(input: StartServerInput) {
       res.end();
       return;
     }
-    if (get && pathname === "/__diffmap/media") {
+    if (get && pathname === "/__productdoc/media") {
       const resolved = path.resolve(
         specDir,
         requestUrl.searchParams.get("path") ?? "",
@@ -526,7 +537,7 @@ export async function startServer(input: StartServerInput) {
       await sendFile(req, res, resolved, { "cache-control": "no-cache" });
       return;
     }
-    if (get && pathname === "/__diffmap/inline-html") {
+    if (get && pathname === "/__productdoc/inline-html") {
       const wanted = requestUrl.searchParams.get("hash");
       const current = await readSpec(filePath);
       const pages = current instanceof Error ? current : parseSpec(current);
@@ -550,8 +561,11 @@ export async function startServer(input: StartServerInput) {
       sendHtmlPreview(res, html);
       return;
     }
-    if (pathname.startsWith("/__diffmap")) {
-      await handleDiffmapRequest({
+    if (
+      pathname.startsWith("/__productdoc") ||
+      pathname === "/__diffmap/meta"
+    ) {
+      await handleProductdocRequest({
         url,
         method: req.method === undefined ? "GET" : req.method,
         workspaceRoot,
@@ -621,7 +635,7 @@ export async function startServer(input: StartServerInput) {
   const listened = await new Promise<Error | undefined>((resolve) => {
     server.once("error", (cause: NodeJS.ErrnoException) => {
       resolve(
-        new DiffmapServeError({
+        new ProductdocServeError({
           reason:
             cause.code === "EADDRINUSE"
               ? `Port ${port} is already in use`
@@ -640,13 +654,13 @@ export async function startServer(input: StartServerInput) {
   const address = server.address();
   if (address === null || typeof address === "string") {
     await shutdown();
-    return new DiffmapServeError({
+    return new ProductdocServeError({
       reason: "no listen url",
       failureReason: "listen_failed",
     });
   }
   const url = `http://127.0.0.1:${address.port}`;
-  const registered = await registerRunningDiffmap({
+  const registered = await registerRunningProductdoc({
     pid: process.pid,
     title,
     url,
@@ -914,28 +928,28 @@ function sendIndex(
     ),
   );
   // main.tsx fetches this exact URL, so the preload is the request it uses rather than a second download.
-  const documentUrl = `/__diffmap/document?${new URLSearchParams({ page: pageSegment(pathname) })}`;
+  const documentUrl = `/__productdoc/document?${new URLSearchParams({ page: pageSegment(pathname) })}`;
   res.end(
     html
       .replaceAll(
-        "<title>diffmap</title>",
+        "<title>productdoc</title>",
         `<title>${escapeHtml(title)}</title>`,
       )
       .replace(
-        'href="/__diffmap/document"',
+        'href="/__productdoc/document"',
         `href="${escapeHtml(documentUrl)}"`,
       )
       .replaceAll(/<(script|link rel="modulepreload")/g, `<$1 nonce="${nonce}"`)
       .replace(
         "</head>",
         // Vite's preload helper reads the nonce from this tag for the modules it preloads.
-        `<link rel="alternate" type="text/markdown" href="${escapeHtml(pathname)}" />\n  <meta name="diffmap-reload-token" content="${reloadToken}" />\n  <meta property="csp-nonce" nonce="${nonce}" />\n  </head>`,
+        `<link rel="alternate" type="text/markdown" href="${escapeHtml(pathname)}" />\n  <meta name="productdoc-reload-token" content="${reloadToken}" />\n  <meta property="csp-nonce" nonce="${nonce}" />\n  </head>`,
       ),
   );
 }
 
 /** Where `serve` shows a file beside the spec, such as an HTML preview and the images it links, by its path from the spec. */
-const HTML_PREVIEW_PATH = "/__diffmap/html/";
+const HTML_PREVIEW_PATH = "/__productdoc/html/";
 
 /**
  * An HTML preview runs its own scripts as an opaque origin, apart from the viewer and `serve`'s routes,
@@ -998,7 +1012,7 @@ async function readPage(filePath: string, segment: string) {
   if (read instanceof Error) return read;
   const page = findPage(read.spec, segment);
   if (page === undefined) {
-    return new DiffmapServeError({
+    return new ProductdocServeError({
       reason: `this spec has no page "${segment}"`,
       failureReason: "no_page",
     });
@@ -1006,7 +1020,7 @@ async function readPage(filePath: string, segment: string) {
   return page;
 }
 
-async function serveSpec(input: { filePath: string; res: DiffmapResponse }) {
+async function serveSpec(input: { filePath: string; res: ProductdocResponse }) {
   const read = await readSpec(input.filePath);
   sendJson(
     input.res,
@@ -1029,14 +1043,14 @@ async function serveDocument(input: {
   filePath: string;
   page: string;
   cache: DocumentCache;
-  res: DiffmapResponse;
+  res: ProductdocResponse;
 }) {
   const page = await readPage(input.filePath, input.page);
   if (page instanceof Error) {
     sendJson(
       input.res,
       JSON.stringify(
-        page instanceof DiffmapServeError
+        page instanceof ProductdocServeError
           ? { missingPage: input.page }
           : { specError: page.message, specReason: failureReason(page) },
       ),
@@ -1054,13 +1068,13 @@ async function serveDocument(input: {
   sendJson(input.res, cached.body);
 }
 
-function sendJson(res: DiffmapResponse, body: string) {
+function sendJson(res: ProductdocResponse, body: string) {
   res.statusCode = 200;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.end(body);
 }
 
-type DiffmapResponse = {
+type ProductdocResponse = {
   statusCode: number;
   setHeader: (name: string, value: string) => void;
   end: (chunk: string) => void;
@@ -1079,11 +1093,11 @@ function acceptsMarkdown(accept: string | undefined) {
 async function serveMarkdown(input: {
   filePath: string;
   page: string;
-  res: DiffmapResponse;
+  res: ProductdocResponse;
 }) {
   const page = await readPage(input.filePath, input.page);
   if (page instanceof Error) {
-    input.res.statusCode = page instanceof DiffmapServeError ? 404 : 500;
+    input.res.statusCode = page instanceof ProductdocServeError ? 404 : 500;
     input.res.setHeader("content-type", "text/plain; charset=utf-8");
     input.res.end(page.message);
     return;
@@ -1094,7 +1108,7 @@ async function serveMarkdown(input: {
   input.res.end(page.source);
 }
 
-async function handleDiffmapRequest(input: {
+async function handleProductdocRequest(input: {
   url: string;
   method: string;
   workspaceRoot: string;
@@ -1102,17 +1116,17 @@ async function handleDiffmapRequest(input: {
   filePath: string;
   reloadToken: string;
   shutdown: () => Promise<void>;
-  res: DiffmapResponse;
+  res: ProductdocResponse;
 }) {
   const parsed = new URL(input.url, "http://127.0.0.1");
   if (
-    (parsed.pathname === "/__diffmap/definition" ||
-      parsed.pathname === "/__diffmap/source") &&
+    (parsed.pathname === "/__productdoc/definition" ||
+      parsed.pathname === "/__productdoc/source") &&
     input.method === "GET"
   ) {
     const params = parsed.searchParams;
     const rev = params.get("rev");
-    const snapshot = parsed.pathname === "/__diffmap/source" && rev !== null;
+    const snapshot = parsed.pathname === "/__productdoc/source" && rev !== null;
     // Historical text does not need the TypeScript compiler or the worktree.
     const definition = snapshot
       ? await readSnapshotReference(input.workspaceRoot, {
@@ -1125,7 +1139,7 @@ async function handleDiffmapRequest(input: {
         })
       : await import("./definitions.js").then(
           ({ findDefinition, readSourceReference }) =>
-            parsed.pathname === "/__diffmap/source"
+            parsed.pathname === "/__productdoc/source"
               ? readSourceReference(input.workspaceRoot, params)
               : findDefinition(input.workspaceRoot, params),
         );
@@ -1140,7 +1154,7 @@ async function handleDiffmapRequest(input: {
     );
     return;
   }
-  if (parsed.pathname === "/__diffmap/changes" && input.method === "GET") {
+  if (parsed.pathname === "/__productdoc/changes" && input.method === "GET") {
     const changes = await readChanges(
       input.workspaceRoot,
       parsed.searchParams.get("rev") ?? "",
@@ -1156,7 +1170,7 @@ async function handleDiffmapRequest(input: {
     );
     return;
   }
-  if (parsed.pathname === "/__diffmap/deltas" && input.method === "GET") {
+  if (parsed.pathname === "/__productdoc/deltas" && input.method === "GET") {
     const deltas = await listDeltas(
       input.workspaceRoot,
       parsed.searchParams.get("rev") ?? undefined,
@@ -1170,7 +1184,7 @@ async function handleDiffmapRequest(input: {
     );
     return;
   }
-  if (parsed.pathname === "/__diffmap/shutdown" && input.method === "POST") {
+  if (parsed.pathname === "/__productdoc/shutdown" && input.method === "POST") {
     input.res.statusCode = 200;
     input.res.setHeader("content-type", "text/plain; charset=utf-8");
     input.res.end("ok");
@@ -1180,7 +1194,11 @@ async function handleDiffmapRequest(input: {
     }, 250);
     return;
   }
-  if (parsed.pathname === "/__diffmap/meta" && input.method === "GET") {
+  if (
+    (parsed.pathname === "/__productdoc/meta" ||
+      parsed.pathname === "/__diffmap/meta") &&
+    input.method === "GET"
+  ) {
     const read = await readSpec(input.filePath);
     const title = read instanceof Error ? input.title : read.spec.title;
     input.res.statusCode = 200;
@@ -1196,7 +1214,7 @@ async function handleDiffmapRequest(input: {
     );
     return;
   }
-  if (parsed.pathname === "/__diffmap/file" && input.method === "GET") {
+  if (parsed.pathname === "/__productdoc/file" && input.method === "GET") {
     const excerpt = await readWorkspaceExcerpt({
       workspaceRoot: input.workspaceRoot,
       requestedPath: parsed.searchParams.get("path"),
@@ -1232,7 +1250,7 @@ async function readWorkspaceExcerpt(input: {
   end: string | null;
 }) {
   if (input.requestedPath === null || input.requestedPath.length === 0) {
-    return new DiffmapFileError({
+    return new ProductdocFileError({
       path: "",
       reason: "missing path",
     });
@@ -1244,14 +1262,14 @@ async function readWorkspaceExcerpt(input: {
     ? resolvedRoot
     : resolvedRoot + path.sep;
   if (resolved !== resolvedRoot && !resolved.startsWith(prefix)) {
-    return new DiffmapFileError({
+    return new ProductdocFileError({
       path: requestedPath,
       reason: "path escapes workspace",
     });
   }
   const contents = await fs.readFile(resolved, "utf8").catch(
     (cause) =>
-      new DiffmapFileError({
+      new ProductdocFileError({
         path: requestedPath,
         reason: "read",
         cause,

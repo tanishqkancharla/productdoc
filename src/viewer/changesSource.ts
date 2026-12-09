@@ -7,7 +7,7 @@ import {
   type ChangesResponse,
   type Rev,
 } from "../changes.js";
-import { DiffmapDefinitionError } from "../errors.js";
+import { ProductdocDefinitionError } from "../errors.js";
 import { trackViewerEvent } from "./telemetry.ts";
 
 /** Where a viewer reads changes: the local server, GitHub, or a gist snapshot. */
@@ -19,10 +19,10 @@ const localCache = new Map<Rev, Promise<Changes | Error>>();
 export const loadLocalChanges: ChangesLoader = (rev) => {
   const cached = localCache.get(rev);
   if (cached !== undefined) return cached;
-  const request = fetch(`/__diffmap/changes?${new URLSearchParams({ rev })}`)
+  const request = fetch(`/__productdoc/changes?${new URLSearchParams({ rev })}`)
     .then((response) => response.json())
     .then((value) => {
-      // SAFETY: the local diffmap server owns this response shape.
+      // SAFETY: the local productdoc server owns this response shape.
       const result = value as ChangesResponse;
       if (result.changes !== undefined) return result.changes;
       trackViewerEvent({
@@ -30,7 +30,7 @@ export const loadLocalChanges: ChangesLoader = (rev) => {
         kind: "changes",
         reason: result.reason ?? "other",
       });
-      return new DiffmapDefinitionError({
+      return new ProductdocDefinitionError({
         reason: result.error ?? "Could not load changes.",
       });
     })
@@ -40,7 +40,7 @@ export const loadLocalChanges: ChangesLoader = (rev) => {
         kind: "changes",
         reason: "unreachable",
       });
-      return new DiffmapDefinitionError({
+      return new ProductdocDefinitionError({
         reason: "Could not reach the source service.",
         cause,
       });
@@ -52,16 +52,16 @@ export const loadLocalChanges: ChangesLoader = (rev) => {
 /** The range picker's rows. Always re-read: uncommitted changes and HEAD move. */
 export async function loadLocalDeltas(rev: Rev): Promise<Delta[] | Error> {
   const result = await fetch(
-    `/__diffmap/deltas?${new URLSearchParams({ rev })}`,
+    `/__productdoc/deltas?${new URLSearchParams({ rev })}`,
   )
     .then((response) => response.json())
     .then((value) => {
-      // SAFETY: the local diffmap server owns this response shape.
+      // SAFETY: the local productdoc server owns this response shape.
       return value as DeltasResponse;
     })
     .catch(
       (cause) =>
-        new DiffmapDefinitionError({
+        new ProductdocDefinitionError({
           reason: "Could not reach the source service.",
           cause,
         }),
@@ -69,7 +69,7 @@ export async function loadLocalDeltas(rev: Rev): Promise<Delta[] | Error> {
   if (result instanceof Error) return result;
   return (
     result.deltas ??
-    new DiffmapDefinitionError({
+    new ProductdocDefinitionError({
       reason: result.error ?? "Could not list changes.",
     })
   );

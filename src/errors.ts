@@ -2,11 +2,11 @@ import * as errore from "errore";
 
 /** What stopped `serve` or a viewer load, sent with telemetry. Fixed codes only: never paths, messages, or spec text (R0011). */
 export const failureReasons = [
-  // DiffmapFileError, from the file system's code
+  // ProductdocFileError, from the file system's code
   "not_found",
   "no_access",
   "read_failed",
-  // DiffmapSpecError
+  // ProductdocSpecError
   "spec_is_file",
   "no_readme",
   "page_unnumbered",
@@ -17,7 +17,7 @@ export const failureReasons = [
   "services",
   "mermaid",
   "registry",
-  // DiffmapAnnotationError
+  // ProductdocAnnotationError
   "removed_fence",
   "code_notes",
   "preview_story",
@@ -28,7 +28,7 @@ export const failureReasons = [
   "reference_syntax",
   "symbol_with_commit",
   "line_range",
-  // DiffmapGitError
+  // ProductdocGitError
   "bad_rev",
   "commit_missing",
   "git_missing",
@@ -38,13 +38,13 @@ export const failureReasons = [
   "line_past_end",
   "changes_file_unchanged",
   "path_escapes",
-  // DiffmapServeError
+  // ProductdocServeError
   "viewer_not_built",
   "port_in_use",
   "listen_failed",
   "no_page",
   "preview_build",
-  // DiffmapShareError, ProductdocAuthError, ProductdocRequestError
+  // ProductdocShareError, ProductdocAuthError, ProductdocRequestError
   "not_allowed",
   "unauthenticated",
   "rate_limited",
@@ -75,7 +75,7 @@ export function failureReason(error: Error): FailureReason {
     if (error.status === 429) return "rate_limited";
     return "request_failed";
   }
-  if (DiffmapFileError.is(error)) {
+  if (ProductdocFileError.is(error)) {
     const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ENOENT" || code === "ENOTDIR") return "not_found";
     if (code === "EACCES" || code === "EPERM") return "no_access";
@@ -84,8 +84,8 @@ export function failureReason(error: Error): FailureReason {
   return "other";
 }
 
-export class DiffmapServeError extends errore.createTaggedError({
-  name: "DiffmapServeError",
+export class ProductdocServeError extends errore.createTaggedError({
+  name: "ProductdocServeError",
   message: "product-doc server failed: $reason",
 }) {
   readonly failureReason: FailureReason;
@@ -99,20 +99,20 @@ export class DiffmapServeError extends errore.createTaggedError({
   }
 }
 
-export class DiffmapFileError extends errore.createTaggedError({
-  name: "DiffmapFileError",
+export class ProductdocFileError extends errore.createTaggedError({
+  name: "ProductdocFileError",
   message: "product-doc could not read $path: $reason",
 }) {}
 
-export class DiffmapRegistryError extends errore.createTaggedError({
-  name: "DiffmapRegistryError",
+export class ProductdocRegistryError extends errore.createTaggedError({
+  name: "ProductdocRegistryError",
   message: "product-doc registry failed: $reason",
 }) {
   readonly failureReason = "registry";
 }
 
-export class DiffmapSpecError extends errore.createTaggedError({
-  name: "DiffmapSpecError",
+export class ProductdocSpecError extends errore.createTaggedError({
+  name: "ProductdocSpecError",
   message: "product-doc spec $path: $reason",
 }) {
   readonly failureReason: FailureReason;
@@ -127,36 +127,36 @@ export class DiffmapSpecError extends errore.createTaggedError({
   }
 }
 
-export class DiffmapMermaidError extends errore.createTaggedError({
-  name: "DiffmapMermaidError",
+export class ProductdocMermaidError extends errore.createTaggedError({
+  name: "ProductdocMermaidError",
   message: "product-doc could not parse mermaid in $path ($where): $reason",
 }) {
   readonly failureReason = "mermaid";
 }
 
-export class DiffmapServicesError extends errore.createTaggedError({
-  name: "DiffmapServicesError",
+export class ProductdocServicesError extends errore.createTaggedError({
+  name: "ProductdocServicesError",
   message: "product-doc could not parse services in $path ($where): $reason",
 }) {
   readonly failureReason = "services";
 }
 
-export class DiffmapGalleryError extends errore.createTaggedError({
-  name: "DiffmapGalleryError",
+export class ProductdocGalleryError extends errore.createTaggedError({
+  name: "ProductdocGalleryError",
   message: "product-doc could not parse a gallery in $path: $reason",
 }) {
   readonly failureReason = "gallery";
 }
 
-export class DiffmapParseError extends errore.createTaggedError({
-  name: "DiffmapParseError",
+export class ProductdocParseError extends errore.createTaggedError({
+  name: "ProductdocParseError",
   message: "product-doc could not parse markdown",
 }) {
   readonly failureReason = "markdown";
 }
 
-export class DiffmapAnnotationError extends errore.createTaggedError({
-  name: "DiffmapAnnotationError",
+export class ProductdocAnnotationError extends errore.createTaggedError({
+  name: "ProductdocAnnotationError",
   message: "product-doc source annotation: $reason",
 }) {
   readonly failureReason: FailureReason;
@@ -170,8 +170,8 @@ export class DiffmapAnnotationError extends errore.createTaggedError({
   }
 }
 
-export class DiffmapGitError extends errore.createTaggedError({
-  name: "DiffmapGitError",
+export class ProductdocGitError extends errore.createTaggedError({
+  name: "ProductdocGitError",
   message: "$reason",
 }) {
   readonly failureReason: FailureReason;
@@ -185,13 +185,13 @@ export class DiffmapGitError extends errore.createTaggedError({
   }
 }
 
-export class DiffmapDefinitionError extends errore.createTaggedError({
-  name: "DiffmapDefinitionError",
+export class ProductdocDefinitionError extends errore.createTaggedError({
+  name: "ProductdocDefinitionError",
   message: "$reason",
 }) {}
 
-export class DiffmapShareError extends errore.createTaggedError({
-  name: "DiffmapShareError",
+export class ProductdocShareError extends errore.createTaggedError({
+  name: "ProductdocShareError",
   message: "product-doc share failed: $reason",
 }) {
   readonly failureReason: FailureReason;
@@ -228,12 +228,12 @@ export class ProductdocRequestError extends errore.createTaggedError({
   status = 0;
 }
 
-export class DiffmapUpdateError extends errore.createTaggedError({
-  name: "DiffmapUpdateError",
+export class ProductdocUpdateError extends errore.createTaggedError({
+  name: "ProductdocUpdateError",
   message: "product-doc update failed: $reason",
 }) {}
 
-export class DiffmapTelemetryError extends errore.createTaggedError({
-  name: "DiffmapTelemetryError",
+export class ProductdocTelemetryError extends errore.createTaggedError({
+  name: "ProductdocTelemetryError",
   message: "product-doc telemetry failed: $reason",
 }) {}

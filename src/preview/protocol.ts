@@ -131,12 +131,13 @@ export type StoryCatalog = {
 /** What `import.meta.glob("../**\/*.stories.tsx", { eager: true })` returns. */
 export type StoryModules = Record<string, unknown>;
 
-/** What a lazy `import.meta.glob("../.diffmap/specs/**\/*.preview.tsx")` returns: each preview file's path and its loader. */
+/** What a lazy `import.meta.glob("../.productdoc/specs/**\/*.preview.tsx")` returns: each preview file's path and its loader. */
 export type PreviewFiles = Record<string, () => Promise<unknown>>;
 
 /**
- * Loads the preview files of the spec at `doc`, a path from the repo's root such as `.diffmap/specs/launch-email`,
- * keyed by their path from the spec. A glob key is read as a path from the repo's root once its leading `../`, `./`, or `/` go.
+ * Loads the preview files of the spec at `doc`, a path from the repo's root such as `.productdoc/specs/launch-email`,
+ * keyed by their path from the spec. A glob key is read as a path from the repo's root once its leading `../`, `./`, or `/` go;
+ * keys emitted inside `.productdoc/` (such as `./specs/...`) also match a `doc` under `.productdoc/` or `.product-doc/`.
  */
 export async function loadSpecFiles(files: PreviewFiles, doc: string) {
   const prefix = doc.replace(/^\.\/|\/$/g, "");
@@ -144,9 +145,8 @@ export async function loadSpecFiles(files: PreviewFiles, doc: string) {
   const problems: string[] = [];
   await Promise.all(
     Object.entries(files).map(async ([key, load]) => {
-      const file = key.replace(/^(?:\.{1,2}\/|\/)+/, "");
-      if (prefix !== "" && !file.startsWith(`${prefix}/`)) return;
-      const relative = prefix === "" ? file : file.slice(prefix.length + 1);
+      const relative = relativeSpecFile(key, prefix);
+      if (relative === undefined) return;
       try {
         modules[relative] = await load();
       } catch (error) {
@@ -157,6 +157,23 @@ export async function loadSpecFiles(files: PreviewFiles, doc: string) {
     }),
   );
   return { modules, problems };
+}
+
+function relativeSpecFile(key: string, prefix: string) {
+  const file = key.replace(/^(?:\.{1,2}\/|\/)+/, "");
+  if (prefix === "") return file;
+  if (file.startsWith(`${prefix}/`)) return file.slice(prefix.length + 1);
+  // A preview entry inside `.productdoc/` (or `.product-doc/`) normalizes `../.productdoc/specs/...`
+  // and `./specs/...` to `./specs/...` (or `/specs/...`), dropping the dot-directory prefix.
+  if (
+    !key.startsWith("../") &&
+    (prefix.startsWith(".productdoc/") || prefix.startsWith(".product-doc/"))
+  ) {
+    const inside = prefix.slice(prefix.indexOf("/") + 1);
+    if (inside !== "" && file.startsWith(`${inside}/`))
+      return file.slice(inside.length + 1);
+  }
+  return undefined;
 }
 
 export type ComposeStories = (

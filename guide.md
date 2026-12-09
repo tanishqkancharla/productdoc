@@ -116,25 +116,25 @@ When a phase or change is committed:
 
 ## Files, serving, and references
 
-A document is a directory at `.diffmap/specs/<short-kebab-case-name>/`. Reuse the effort's existing directory as understanding, plans, and work evolve.
+A document is a directory at `.productdoc/specs/<short-kebab-case-name>/`. Reuse the effort's existing directory as understanding, plans, and work evolve. If the repository already has `.diffmap/specs/` and no `.productdoc/specs/`, keep creating documents under `.diffmap/specs/` so documents and existing preview globs stay in one folder; never move existing documents.
 
 ```text
-.diffmap/specs/<name>/
+.productdoc/specs/<name>/
   README.md                 cover: first # Heading is the document title
   01-<topic-slug>.md        number sets order; the name after it is the URL
   02-<topic-slug>.md
   media/<topic-slug>/       screenshots and recordings for that page
 ```
 
-Link between pages with relative file links, such as `[Phase 1](01-sign-in.md)`. To insert a page, `git mv` later pages to new numbers. `product-doc` succeeds Diffmap, which is deprecated; keep `.diffmap/specs/` paths.
+Link between pages with relative file links, such as `[Phase 1](01-sign-in.md)`. To insert a page, `git mv` later pages to new numbers.
 
 Run from the repo root:
 
 ```sh
-npx product-doc@latest validate .diffmap/specs/<name>/ # check syntax, diagrams, notes, and page names
-npx product-doc@latest list                            # reuse the URL if already served
-npx product-doc@latest serve .diffmap/specs/<name>/
-npx product-doc@latest share .diffmap/specs/<name>/    # only when asked; prints https://share.productdoc.dev/d/<id>
+npx product-doc@latest validate .productdoc/specs/<name>/ # check syntax, diagrams, notes, and page names
+npx product-doc@latest list                               # reuse the URL if already served
+npx product-doc@latest serve .productdoc/specs/<name>/
+npx product-doc@latest share .productdoc/specs/<name>/    # only when asked; prints https://share.productdoc.dev/d/<id>
 ```
 
 Anyone with a shared link can read the document, its media, and the source files it shows. The first `share` prints a sign-in link: give it to the user and wait, since the command finishes once they approve. If the document previews a dev app at a `localhost` URL, replace it first with the app's hosted preview, or else a preview file, as the previews guide shows. If `share` stops on a file that looks private, remove it from the document or ask the user before passing `--allow <file>`. Each `share` makes a new link; `share --stop` deletes the one in the spec's `.productdoc.json`.

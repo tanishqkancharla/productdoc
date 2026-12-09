@@ -49,7 +49,9 @@ test(
     const env: NodeJS.ProcessEnv = { ...process.env, XDG_CONFIG_HOME: dir };
     for (const key of [
       "DO_NOT_TRACK",
+      "PRODUCTDOC_TELEMETRY",
       "DIFFMAP_TELEMETRY",
+      "PRODUCTDOC_DEV",
       "DIFFMAP_DEV",
       "CI",
       "DIFFMAP_PRODUCT",
@@ -87,34 +89,73 @@ test(
           timeout: 10_000,
         },
       );
-      return eventsFrom(result.stderr);
+      return { events: eventsFrom(result.stderr), stderr: result.stderr };
     };
     try {
-      const [ordinary] = await command();
+      const first = await command();
+      const [ordinary] = first.events;
       assert.ok(ordinary);
       assert.equal(ordinary.event, "command_run");
       assert.equal(ordinary.properties.command, "guide");
       assert.equal(ordinary.properties.product, "product-docs");
       assert.equal(ordinary.properties.surface, "cli");
-      const [product] = await command({ DIFFMAP_PRODUCT: "diffmap" });
+      assert.match(first.stderr, /Set PRODUCTDOC_TELEMETRY=0 to turn it off/);
+      assert.equal(
+        (
+          await fs.readFile(
+            path.join(dir, "productdoc", "telemetry-id"),
+            "utf8",
+          )
+        ).trim(),
+        ordinary.distinct_id,
+      );
+      await assert.rejects(fs.stat(path.join(dir, "diffmap", "telemetry-id")));
+
+      // Existing installations with ~/.config/diffmap/telemetry-id keep that ID.
+      const legacyDir = await fs.mkdtemp(
+        path.join(os.tmpdir(), "productdoc-legacy-id-"),
+      );
+      try {
+        const legacyId = "11111111-2222-4333-8444-555555555555";
+        await fs.mkdir(path.join(legacyDir, "diffmap"), { recursive: true });
+        await fs.writeFile(
+          path.join(legacyDir, "diffmap", "telemetry-id"),
+          `${legacyId}\n`,
+        );
+        const legacyRun = await command({ XDG_CONFIG_HOME: legacyDir });
+        assert.equal(legacyRun.events[0]?.distinct_id, legacyId);
+        assert.doesNotMatch(legacyRun.stderr, /sends anonymous usage data/);
+      } finally {
+        await fs.rm(legacyDir, { recursive: true, force: true });
+      }
+
+      const [product] = (await command({ DIFFMAP_PRODUCT: "diffmap" })).events;
       assert.ok(product);
       assert.equal(product.properties.product, "product-docs");
       assert.equal(product.properties.surface, "cli");
       assert.equal(product.distinct_id, ordinary.distinct_id);
-      const [invalid] = await command({
-        DIFFMAP_PRODUCT: "/private/repository-secret",
-      });
+      const [invalid] = (
+        await command({
+          DIFFMAP_PRODUCT: "/private/repository-secret",
+        })
+      ).events;
       assert.equal(invalid?.properties.product, "product-docs");
       assert.ok(!JSON.stringify(invalid).includes("repository-secret"));
       for (const optOut of [
         { DO_NOT_TRACK: "1" },
+        { PRODUCTDOC_TELEMETRY: "0" },
+        { PRODUCTDOC_TELEMETRY: "false" },
         { DIFFMAP_TELEMETRY: "0" },
         { DIFFMAP_TELEMETRY: "false" },
+        { PRODUCTDOC_TELEMETRY: "1", DIFFMAP_TELEMETRY: "0" },
+        { PRODUCTDOC_TELEMETRY: "0", DIFFMAP_TELEMETRY: "1" },
+        { PRODUCTDOC_DEV: "1" },
         { DIFFMAP_DEV: "1" },
         { CI: "true" },
       ])
         assert.deepEqual(
-          await command({ ...optOut, DIFFMAP_PRODUCT: "product-docs" }),
+          (await command({ ...optOut, DIFFMAP_PRODUCT: "product-docs" }))
+            .events,
           [],
         );
 
@@ -162,14 +203,14 @@ test(
           // A reason off the list is dropped, so free text never reaches PostHog.
           { event: "viewer_error", kind: "changes", reason: "/private/path" },
         ]) {
-          const response = await fetch(`${url}/__diffmap/telemetry`, {
+          const response = await fetch(`${url}/__productdoc/telemetry`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(event),
           });
           assert.equal(response.status, 204);
         }
-        await fetch(`${url}/__diffmap/shutdown`, { method: "POST" });
+        await fetch(`${url}/__productdoc/shutdown`, { method: "POST" });
         const [code] = await exited;
         assert.equal(code, 0, stderr);
         const events = eventsFrom(stderr);
@@ -247,7 +288,7 @@ test(
           error: failedEvents[1]?.properties.error,
           reason: failedEvents[1]?.properties.reason,
         },
-        { ok: false, error: "DiffmapSpecError", reason: "line_range" },
+        { ok: false, error: "ProductdocSpecError", reason: "line_range" },
       );
       const failedSerialized = JSON.stringify(failedEvents);
       for (const secret of [dir, "private/file.ts", "Private document title"])
@@ -443,8 +484,9 @@ test("product-doc validate checks specs without starting a server", async () => 
     assert.equal(file.exitCode, 1);
     assert.match(file.stdout + file.stderr, /a spec is a directory/);
     await fs.unlink(cover);
-    const noCover = await runCli(["validate", dir]);
+    const noCover = await runCli(["validate", dir, "--json"]);
     assert.equal(noCover.exitCode, 1);
+    assert.equal(JSON.parse(noCover.stdout).code, "PRODUCTDOC");
     assert.match(noCover.stdout + noCover.stderr, /no README\.md/);
 
     // Every page parses, and a failure names its page.
@@ -495,7 +537,9 @@ test(
     };
     for (const key of [
       "DO_NOT_TRACK",
+      "PRODUCTDOC_TELEMETRY",
       "DIFFMAP_TELEMETRY",
+      "PRODUCTDOC_DEV",
       "DIFFMAP_DEV",
       "CI",
       "DIFFMAP_PRODUCT",
@@ -683,7 +727,7 @@ test(
         {
           operation: "stop",
           ok: false,
-          error: "DiffmapShareError",
+          error: "ProductdocShareError",
           reason: "not_shared",
         },
       );

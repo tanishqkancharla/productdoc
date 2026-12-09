@@ -1,4 +1,9 @@
 import { useCallback, useSyncExternalStore } from "react";
+import {
+  legacyStorageKey,
+  readMigratedStorage,
+  writeMigratedStorage,
+} from "../storage.ts";
 
 /** Each reviewed flow state, by `flow:<path>`, mapped to the fingerprint of the UI the reader reviewed. */
 type Reviewed = Record<string, string>;
@@ -8,7 +13,7 @@ const cache = new Map<string, Reviewed>();
 
 // localStorage is per origin, so the path names the document, as for reviewed files.
 function storageKey() {
-  return `diffmap-reviewed-previews:${window.location.pathname}`;
+  return `productdoc-reviewed-previews:${window.location.pathname}`;
 }
 
 function read(): Reviewed {
@@ -16,8 +21,9 @@ function read(): Reviewed {
   let reviewed = cache.get(key);
   if (reviewed === undefined) {
     try {
+      const saved = readMigratedStorage(key, legacyStorageKey(key));
       // SAFETY: only this module writes this key, with this shape.
-      reviewed = JSON.parse(localStorage.getItem(key) ?? "{}") as Reviewed;
+      reviewed = JSON.parse(saved ?? "{}") as Reviewed;
     } catch {
       reviewed = {};
     }
@@ -30,10 +36,13 @@ function write(next: Reviewed) {
   const key = storageKey();
   cache.set(key, next);
   try {
-    if (Object.keys(next).length === 0) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(next));
+    writeMigratedStorage(
+      key,
+      legacyStorageKey(key),
+      Object.keys(next).length === 0 ? undefined : JSON.stringify(next),
+    );
   } catch (cause) {
-    console.warn("diffmap could not save reviewed previews", cause);
+    console.warn("productdoc could not save reviewed previews", cause);
   }
   for (const listener of listeners) listener();
 }

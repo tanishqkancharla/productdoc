@@ -35,7 +35,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "cli": "DIFFMAP_DEV=1 node --import tsx src/cli.ts",
+    "cli": "PRODUCTDOC_DEV=1 node --import tsx src/cli.ts",
     "semvariant": "node --import tsx tools/semvariant/cli.ts",
     "semvariant:check": "npm run semvariant -- check && tsc -p tools/semvariant/tsconfig.json && oxlint --deny-warnings tools/semvariant && oxfmt --check tools/semvariant && tsx --test tools/semvariant/semvariant.test.ts",
     "check": "npm run semvariant:check && npm run typecheck && npm run lint && npm run format:check && npm test",
@@ -48,7 +48,7 @@
     "prepublishOnly": "npm run check",
     "release": "npm stage publish --access public",
     "pretest": "npm run build:viewer && npm run build:lib",
-    "test": "DIFFMAP_TELEMETRY=0 tsx --test src/spec.test.ts src/cli.test.ts src/update.test.ts src/parseViewer.test.ts src/git.test.ts src/serve.test.ts src/publish/share.test.ts src/gist/route.test.ts src/github/route.test.ts src/github/patch.test.ts src/host/githubFailure.test.ts src/github/fetchRepo.test.ts src/viewer/sourceHeader.test.ts src/viewer/comments.test.ts src/viewer/serviceLayout.test.ts src/preview/preview.test.tsx src/viewer/previews/previews.test.ts",
+    "test": "PRODUCTDOC_TELEMETRY=0 tsx --test src/spec.test.ts src/cli.test.ts src/update.test.ts src/parseViewer.test.ts src/git.test.ts src/serve.test.ts src/publish/share.test.ts src/gist/route.test.ts src/github/route.test.ts src/github/patch.test.ts src/host/githubFailure.test.ts src/github/fetchRepo.test.ts src/viewer/sourceHeader.test.ts src/viewer/comments.test.ts src/viewer/serviceLayout.test.ts src/preview/preview.test.tsx src/viewer/previews/previews.test.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "build:gist": "vite build",

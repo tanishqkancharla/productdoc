@@ -4,7 +4,7 @@ import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import * as errore from "errore";
-import { DiffmapTelemetryError } from "./errors.js";
+import { ProductdocTelemetryError } from "./errors.js";
 import { packageVersion } from "./packageVersion.js";
 
 // A PostHog project key can only send events, so it is safe to publish.
@@ -41,8 +41,11 @@ export function track(
     (env.DO_NOT_TRACK !== undefined &&
       env.DO_NOT_TRACK !== "" &&
       env.DO_NOT_TRACK !== "0") ||
+    env.PRODUCTDOC_TELEMETRY === "0" ||
+    env.PRODUCTDOC_TELEMETRY === "false" ||
     env.DIFFMAP_TELEMETRY === "0" ||
     env.DIFFMAP_TELEMETRY === "false" ||
+    env.PRODUCTDOC_DEV === "1" ||
     env.DIFFMAP_DEV === "1" ||
     (env.CI !== undefined && env.CI !== "");
   if (optedOut) return;
@@ -101,12 +104,17 @@ function detectInvoker(env: NodeJS.ProcessEnv) {
 function readOrCreateAnonymousId() {
   const configHome =
     process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
-  const idPath = path.join(configHome, "diffmap", "telemetry-id");
-  const existing = errore.try({
-    try: () => fs.readFileSync(idPath, "utf8").trim(),
-    catch: (cause) => new DiffmapTelemetryError({ reason: "read id", cause }),
-  });
-  if (!(existing instanceof Error) && existing !== "") return existing;
+  const legacyPath = path.join(configHome, "diffmap", "telemetry-id");
+  const idPath = path.join(configHome, "productdoc", "telemetry-id");
+  // Keep reading the legacy install ID first so existing installations stay stable across the rename.
+  for (const candidate of [legacyPath, idPath]) {
+    const existing = errore.try({
+      try: () => fs.readFileSync(candidate, "utf8").trim(),
+      catch: (cause) =>
+        new ProductdocTelemetryError({ reason: "read id", cause }),
+    });
+    if (!(existing instanceof Error) && existing !== "") return existing;
+  }
 
   const id = randomUUID();
   const written = errore.try({
@@ -114,11 +122,12 @@ function readOrCreateAnonymousId() {
       fs.mkdirSync(path.dirname(idPath), { recursive: true });
       fs.writeFileSync(idPath, `${id}\n`);
     },
-    catch: (cause) => new DiffmapTelemetryError({ reason: "write id", cause }),
+    catch: (cause) =>
+      new ProductdocTelemetryError({ reason: "write id", cause }),
   });
   if (written instanceof Error) return written;
   process.stderr.write(
-    "productdoc sends anonymous usage data (commands, viewer actions, version, OS). Set DIFFMAP_TELEMETRY=0 to turn it off: https://github.com/tanishqkancharla/productdoc#telemetry\n",
+    "productdoc sends anonymous usage data (commands, viewer actions, version, OS). Set PRODUCTDOC_TELEMETRY=0 to turn it off: https://github.com/tanishqkancharla/productdoc#telemetry\n",
   );
   return id;
 }

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { colors, spacing, text } from "maui";
 import { style, useStyles } from "purse-styles";
-import { deploymentUrl } from "../../diffmapConfig.js";
+import { deploymentUrl } from "../../productdocConfig.js";
 import { isHtmlRef, isUrlRef } from "../../parseFence.js";
 import { fingerprint, type PreviewStoryInfo } from "../../preview/protocol.js";
 import { fenceTitle, pierreShell } from "../pierre.js";
@@ -9,7 +9,7 @@ import { useViewerMode } from "../viewerMode.ts";
 import {
   storyLabel,
   storyLabelFromId,
-  useDiffmapConfig,
+  useProductdocConfig,
   usePreviewsSource,
 } from "./config.ts";
 import { HtmlFrame } from "./HtmlFrame.tsx";
@@ -51,7 +51,7 @@ export function PreviewBlock(props: {
     </div>
   );
   return (
-    <figure className={card} data-diffmap-kind="preview">
+    <figure className={card} data-productdoc-kind="preview">
       {props.title !== undefined && (
         <figcaption className={caption}>{props.title}</figcaption>
       )}
@@ -61,7 +61,7 @@ export function PreviewBlock(props: {
             "inline",
             props.title ?? "HTML",
             htmlSource(
-              `/__diffmap/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
+              `/__productdoc/inline-html?${new URLSearchParams({ hash: fingerprint(props.inlineHtml) })}`,
               `inline-html/${fingerprint(props.inlineHtml)}.html`,
             ),
           )}
@@ -84,7 +84,7 @@ export function PreviewBlock(props: {
                 id,
                 id.split("/").at(-1) ?? id,
                 htmlSource(
-                  `/__diffmap/html/${encodedPath(id)}`,
+                  `/__productdoc/html/${encodedPath(id)}`,
                   `html/${encodedPath(id)}`,
                 ),
               );
@@ -127,7 +127,7 @@ export function PreviewBlock(props: {
 export function usePreviewPage(): { url: string } | { message: ReactNode } {
   const mode = useViewerMode();
   const { deployment, page } = usePreviewsSource();
-  const config = useDiffmapConfig();
+  const config = useProductdocConfig();
   if (page !== undefined) return { url: page };
   if (mode !== "local" && (mode !== "github" || deployment === undefined))
     return {
@@ -140,7 +140,7 @@ export function usePreviewPage(): { url: string } | { message: ReactNode } {
   if (config === undefined) return { message: <Notice>Loading…</Notice> };
   if ("error" in config)
     return {
-      message: <Notice>Can't read .diffmap/config.json: {config.error}</Notice>,
+      message: <Notice>Can't read config: {config.error}</Notice>,
     };
   if (deployment === undefined) {
     const url = config.config.previews?.local;
@@ -148,7 +148,7 @@ export function usePreviewPage(): { url: string } | { message: ReactNode } {
       return {
         message: (
           <Notice>
-            Add previews.local to .diffmap/config.json, the URL of the app's
+            Add previews.local to .productdoc/config.json, the URL of the app's
             preview page, such as http://localhost:5173/previews.html.
           </Notice>
         ),
@@ -160,8 +160,8 @@ export function usePreviewPage(): { url: string } | { message: ReactNode } {
     return {
       message: (
         <Notice>
-          This repo's .diffmap/config.json has no previews.preview, the URL of
-          the preview page on each pull request's deployment. Until it does,
+          This repo's .productdoc/config.json has no previews.preview, the URL
+          of the preview page on each pull request's deployment. Until it does,
           live previews show when you <RunLocally />.
         </Notice>
       ),

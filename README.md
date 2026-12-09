@@ -29,7 +29,7 @@ For a non-interactive Amp installation, add `--agent amp --yes`. Then ask your a
 
 Installing the skill and acquiring the CLI are separate steps. The skill is a short pointer: your agent loads the full instructions from `npx product-doc@latest guide`, which acquires the CLI from npm and keeps its instructions version-matched to the viewer. Running that command alone does not install the skill. When the stub itself changes, update it with `npx skills update generate-product-doc`.
 
-The skill keeps documents in `.diffmap/specs/<name>/`. Productdoc is open source and MIT licensed. Documents are served locally by default; [sharing](#share-a-spec-with-a-link-experimental) uploads a document to share.productdoc.dev.
+The skill keeps documents in `.productdoc/specs/<name>/` (existing `.diffmap/specs/` documents keep working without moving files). Productdoc is open source and MIT licensed. Documents are served locally by default; [sharing](#share-a-spec-with-a-link-experimental) uploads a document to share.productdoc.dev.
 
 ### Migrating from Diffmap
 
@@ -42,7 +42,7 @@ npx skills remove generate-diffmap
 npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
-Then ask your agent for a document as before; the skill runs `npx product-doc@latest guide`. Keep existing documents and shared links rather than copying or deleting them; Productdoc still reads `.diffmap/specs/`. No legacy binary alias or automatic installation migration is added.
+Then ask your agent for a document as before; the skill runs `npx product-doc@latest guide`. Keep existing documents and shared links rather than copying or deleting them; Productdoc reads both `.productdoc/specs/` and existing `.diffmap/specs/` documents, and keeps `.diffmap/config.json` and `DIFFMAP_TELEMETRY=0` working. No legacy binary alias or automatic installation migration is added.
 
 [The original Diffmap launch video](https://x.com/tanishqk/status/2116212881125691850) shows the review workflow this builds on.
 
@@ -83,10 +83,10 @@ agent. ⌘/Ctrl-Enter saves a comment and Escape cancels it.
 ## Run the viewer
 
 ```sh
-npx product-doc serve .diffmap/specs/<name>/
+npx product-doc serve .productdoc/specs/<name>/
 ```
 
-Bare `npx product-doc .diffmap/specs/<name>/` is the same as `serve`. A spec is always a directory; `serve`, `validate`, and `share` reject a single Markdown file and say where to move it.
+Bare `npx product-doc .productdoc/specs/<name>/` is the same as `serve`. A spec is always a directory; `serve`, `validate`, and `share` reject a single Markdown file and say where to move it.
 
 Options:
 
@@ -102,7 +102,7 @@ the live-reload connection do not keep it alive.
 Check a spec without starting a server or publishing anything:
 
 ```sh
-npx product-doc validate .diffmap/specs/<name>/
+npx product-doc validate .productdoc/specs/<name>/
 ```
 
 `validate` uses the viewer's parser to check every page's Markdown, diagrams, and
@@ -139,7 +139,7 @@ curl -H 'Accept: text/markdown' http://127.0.0.1:<port>/write-through
 A spec is a directory of Markdown pages:
 
 ```text
-.diffmap/specs/sessions-in-postgres/
+.productdoc/specs/sessions-in-postgres/
   README.md               the cover, at /
   01-sessions-table.md    at /sessions-table
   02-write-through.md     at /write-through
@@ -169,8 +169,8 @@ Run `npx product-doc fixtures/sessions-in-postgres` for an example.
 Upload a document to share.productdoc.dev and print its public link. The first time, it prints a link to sign in with GitHub or Google. Does not start a local server:
 
 ```sh
-npx product-doc share .diffmap/specs/<name>/   # https://share.productdoc.dev/d/<id>
-npx product-doc share .diffmap/specs/<name>/ --stop
+npx product-doc share .productdoc/specs/<name>/   # https://share.productdoc.dev/d/<id>
+npx product-doc share .productdoc/specs/<name>/ --stop
 ```
 
 Anyone with the link can read the document, its media, and the source files it shows. Sharing is invite-only for now: accounts that aren't allowed to share are refused. `product-doc logout` signs out. Specs shared earlier as gists still open at `https://diffmap.dev/g/<gistId>`.
@@ -601,7 +601,7 @@ literal, so `` `[[path]]` `` shows the syntax itself.
 
 The CLI sends anonymous usage events to [PostHog](https://posthog.com): which commands run, whether `serve` started, which coding agent ran it, and which features of the local viewer get used. Events never include file paths, spec contents, comments, or anything else from your repository. [TELEMETRY.md](TELEMETRY.md) lists every event and field.
 
-Turn it off with `DIFFMAP_TELEMETRY=0` (or `false`) or `DO_NOT_TRACK=1`. It is also off when `CI` is set.
+Turn it off with `PRODUCTDOC_TELEMETRY=0` (or `false`), `DIFFMAP_TELEMETRY=0` (or `false`), or `DO_NOT_TRACK=1`. It is also off when `CI`, `PRODUCTDOC_DEV=1`, or `DIFFMAP_DEV=1` is set.
 
 ## Feedback
 

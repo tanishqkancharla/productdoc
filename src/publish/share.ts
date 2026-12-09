@@ -10,7 +10,7 @@ import {
   type LinkFile,
   type Manifest,
 } from "../cloud/protocol.js";
-import { DiffmapShareError, ProductdocRequestError } from "../errors.js";
+import { ProductdocShareError, ProductdocRequestError } from "../errors.js";
 import { isLocalMedia, isVideoSource } from "../media.js";
 import { devAppOrigin, isHtmlRef } from "../parseFence.js";
 import { collectFences, collectMedia } from "../parseViewer.js";
@@ -103,7 +103,7 @@ export async function stopSharing(input: {
   const text = await fs.readFile(linkPath, "utf8").catch(() => undefined);
   const linkFile = parseLinkFile(text);
   if (linkFile === undefined) {
-    return new DiffmapShareError({
+    return new ProductdocShareError({
       reason: `${path.relative(process.cwd(), linkPath) || LINK_FILE} has no link, so this document isn't shared from this folder`,
       failureReason: "not_shared",
     });
@@ -126,7 +126,7 @@ async function signedIn(origin: string, log: Log) {
   const fresh = await savedToken(origin);
   return (
     fresh ??
-    new DiffmapShareError({
+    new ProductdocShareError({
       reason: "the sign-in didn't save a token",
       failureReason: "auth_failed",
     })
@@ -175,7 +175,7 @@ async function bundleDocument(input: {
           (line) => devAppOrigin(line) !== undefined,
         );
         if (url !== undefined)
-          return new DiffmapShareError({
+          return new ProductdocShareError({
             reason: `${page.file} previews ${url}, a dev app on this machine that a shared link can't reach. Nothing was uploaded. Replace the line with the same page on a hosted preview of the app, such as the branch's preview deployment, when the repo has one; otherwise write a preview file beside the spec that renders that page with fixed data and use its export. Check it with serve, then share again. \`npx product-doc@latest guide previews\` shows how`,
             failureReason: "dev_app_preview",
           });
@@ -190,7 +190,7 @@ async function bundleDocument(input: {
       const file = path.resolve(specDir, decodeURIComponent(name));
       const media = await fs.readFile(file).catch(() => undefined);
       if (media === undefined) {
-        return new DiffmapShareError({
+        return new ProductdocShareError({
           reason: `${page.file} shows ${src}, which doesn't exist`,
           failureReason: "missing_media",
         });
@@ -249,7 +249,7 @@ async function bundleDocument(input: {
       ? "it's gitignored"
       : secretReason(relative, text);
     if (reason !== undefined) {
-      return new DiffmapShareError({
+      return new ProductdocShareError({
         reason: `${relative} would be shared, but ${reason}. Nothing was uploaded. Remove it from the document, or check it and share again with --allow ${relative}`,
         failureReason: "privacy_blocked",
       });
@@ -259,7 +259,7 @@ async function bundleDocument(input: {
   const all = [...blobs.values()];
   for (const blob of all) {
     if (blob.size > LIMITS.fileBytes) {
-      return new DiffmapShareError({
+      return new ProductdocShareError({
         reason: `${blob.label} is ${megabytes(blob.size)}, over the ${megabytes(LIMITS.fileBytes)} limit for one file. Nothing was uploaded. Make it smaller and share again`,
         failureReason: "too_large",
       });
@@ -267,7 +267,7 @@ async function bundleDocument(input: {
   }
   const total = all.reduce((sum, blob) => sum + blob.size, 0);
   if (total > LIMITS.versionBytes) {
-    return new DiffmapShareError({
+    return new ProductdocShareError({
       reason: `the document is ${megabytes(total)}, over the ${megabytes(LIMITS.versionBytes)} limit. Nothing was uploaded`,
       failureReason: "too_large",
     });
@@ -329,7 +329,7 @@ async function bundlePreviews(
       if (/\.(?:html|m?js|css|json|map|svg|txt)$/i.test(name)) {
         const reason = secretReason(name, bytes.toString("utf8"));
         if (reason !== undefined)
-          return new DiffmapShareError({
+          return new ProductdocShareError({
             reason: `the preview build's ${name} would be shared, but ${reason}. Nothing was uploaded. The build may inline an environment value, such as a VITE_ variable; keep it out of the preview build and share again`,
             failureReason: "privacy_blocked",
           });

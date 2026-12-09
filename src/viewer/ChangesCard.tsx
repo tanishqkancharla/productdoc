@@ -63,7 +63,7 @@ export function ChangesCard(
     onSelectAnnotation: props.onSelectAnnotation,
   };
   return (
-    <div className={shell} data-diffmap-kind="changes">
+    <div className={shell} data-productdoc-kind="changes">
       <div className={header}>
         <GitBranch size="sm" />
         <span className={range}>{revLabel(props.rev, changes)}</span>

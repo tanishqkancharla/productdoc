@@ -28,7 +28,7 @@ import { setServerConnection } from "./serverConnection.ts";
 import "./styles.css";
 
 const root = document.getElementById("root");
-if (root === null) throw new Error("diffmap root element is missing");
+if (root === null) throw new Error("productdoc root element is missing");
 
 /** `serve`'s answer for one page. */
 type PageLoad = {
@@ -56,7 +56,7 @@ async function loadJson(url: string) {
 async function loadPage(segment: string) {
   // SAFETY: `serve` answers with this shape.
   return (await loadJson(
-    `/__diffmap/document?${new URLSearchParams({ page: segment })}`,
+    `/__productdoc/document?${new URLSearchParams({ page: segment })}`,
   )) as PageLoad;
 }
 
@@ -85,7 +85,7 @@ function settleUrl(load: PageLoad) {
 const initialLoad = Promise.all([
   loadPage(pageSegment()),
   // SAFETY: `serve` answers with this shape from readSpec.
-  loadJson("/__diffmap/spec") as Promise<SpecLoad>,
+  loadJson("/__productdoc/spec") as Promise<SpecLoad>,
 ]);
 let shownFile: string | undefined;
 
@@ -107,9 +107,10 @@ function trackPageError(load: PageLoad) {
 
 // `serve` names each page file that changes, or sends `pages` when the list of pages changed, or `previews` when the preview build rebuilt.
 const reloadToken =
-  document.querySelector<HTMLMetaElement>('meta[name="diffmap-reload-token"]')
-    ?.content ?? "";
-const reloadUrl = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/__diffmap/events?${new URLSearchParams({ token: reloadToken })}`;
+  document.querySelector<HTMLMetaElement>(
+    'meta[name="productdoc-reload-token"]',
+  )?.content ?? "";
+const reloadUrl = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/__productdoc/events?${new URLSearchParams({ token: reloadToken })}`;
 let reloadSocketEverOpened = false;
 let reconnectDelay = 1000;
 openReloadSocket();
@@ -144,7 +145,7 @@ function openReloadSocket() {
 
 function checkServer() {
   // oxlint-disable-next-line typescript/no-floating-promises -- A timer owns this poll.
-  void fetch("/__diffmap/meta")
+  void fetch("/__productdoc/meta")
     .then((response) =>
       response.ok
         ? (response.json() as Promise<{ reloadToken?: string }>)
@@ -165,7 +166,7 @@ function checkServer() {
 
 function reloadWhenServerAnswers() {
   // oxlint-disable-next-line typescript/no-floating-promises -- A timer owns this poll.
-  void fetch("/__diffmap/meta").then(
+  void fetch("/__productdoc/meta").then(
     (response) => {
       if (response.ok) window.location.reload();
       else setTimeout(reloadWhenServerAnswers, 1000);
@@ -200,12 +201,12 @@ function LocalApp() {
       <StatusPage
         tone="danger"
         icon={PlugOff}
-        title="Can't reach the diffmap server"
+        title="Can't reach the productdoc server"
         actions={<RetryButton />}
       >
         <P>
-          The server that opened this page isn't answering. Run diffmap serve
-          again and this page reloads on its own.
+          The server that opened this page isn't answering. Run product-doc
+          serve again and this page reloads on its own.
         </P>
       </StatusPage>
     );
@@ -290,7 +291,7 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
         detail={load.specError}
       >
         <P>
-          diffmap couldn't read the spec it's serving. Fix the problem below;
+          productdoc couldn't read the spec it's serving. Fix the problem below;
           this page reloads when the spec's files change.
         </P>
       </StatusPage>

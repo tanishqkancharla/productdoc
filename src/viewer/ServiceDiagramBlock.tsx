@@ -43,7 +43,7 @@ export function ServiceDiagramBlock(
   const error = useStyles(styles.error);
   if (!props.parsed.ok)
     return (
-      <div className={error} data-diffmap-kind="services">
+      <div className={error} data-productdoc-kind="services">
         Line {props.parsed.line}: {props.parsed.reason}
       </div>
     );
@@ -159,7 +159,7 @@ function ServicePlayer(props: { diagram: ServiceDiagram } & SourceNavigation) {
   return (
     <figure
       className={frame}
-      data-diffmap-kind="services"
+      data-productdoc-kind="services"
       // Capture: Maui's Button stops arrow keys from bubbling.
       onKeyDownCapture={onKeyDown}
     >

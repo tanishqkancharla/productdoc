@@ -277,7 +277,7 @@ function renderGuide(target: string, rules: readonly Rule[]) {
     `<!-- Edit rules in ${rulesDirectory}/ and run npm run semvariant -- generate. -->`,
     "",
     directory === "."
-      ? "# Diffmap repository guidance"
+      ? "# Productdoc repository guidance"
       : `# Guidance for \`${directory}\``,
     "",
     ...(directory === "."

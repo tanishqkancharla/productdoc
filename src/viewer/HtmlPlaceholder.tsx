@@ -12,7 +12,7 @@ export function HtmlPlaceholder(props: { inline?: boolean }) {
       : "HTML is not rendered on the hosted viewer.";
   if (inline) return <span className={className}>{copy}</span>;
   return (
-    <aside className={className} data-diffmap-kind="html-disabled">
+    <aside className={className} data-productdoc-kind="html-disabled">
       {copy}
     </aside>
   );

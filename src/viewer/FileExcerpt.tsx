@@ -37,7 +37,11 @@ export function FileExcerpt(props: {
   );
 
   return (
-    <div className={shell} data-file-path={props.path} data-diffmap-kind="file">
+    <div
+      className={shell}
+      data-file-path={props.path}
+      data-productdoc-kind="file"
+    >
       <File
         file={{ name: props.path, contents }}
         disableWorkerPool
@@ -95,7 +99,7 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
           if (value !== undefined) setExcerpt(value);
         })
         .catch((cause) => {
-          console.warn("diffmap file excerpt failed", cause);
+          console.warn("productdoc file excerpt failed", cause);
         });
       return;
     }
@@ -105,7 +109,7 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
       start: String(input.start),
       end: String(input.end),
     });
-    void fetch(`/__diffmap/file?${params.toString()}`)
+    void fetch(`/__productdoc/file?${params.toString()}`)
       .then((response) => {
         if (!response.ok) {
           trackViewerEvent({
@@ -119,7 +123,7 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
       })
       .then((value) => {
         if (value === undefined) return;
-        // SAFETY: the diffmap CLI serves FileExcerpt JSON for this route.
+        // SAFETY: the productdoc CLI serves FileExcerpt JSON for this route.
         setExcerpt(value as FileExcerptPayload);
       })
       .catch((cause) => {
@@ -128,7 +132,7 @@ function useFileExcerpt(input: { path: string; start: number; end: number }) {
           kind: "excerpt",
           reason: "other",
         });
-        console.warn("diffmap file excerpt failed", cause);
+        console.warn("productdoc file excerpt failed", cause);
       });
   }, [input.path, input.start, input.end, mode, pin, hostFiles]);
   return hostExcerpt ?? excerpt;

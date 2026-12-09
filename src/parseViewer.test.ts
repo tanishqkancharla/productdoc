@@ -9,7 +9,7 @@ import test from "node:test";
 import { renderMermaidSVG } from "beautiful-mermaid";
 import { callStackRow } from "./annotations.js";
 import { lineSymbolMatches } from "./codeNotes.js";
-import { DiffmapMermaidError, DiffmapServicesError } from "./errors.js";
+import { ProductdocMermaidError, ProductdocServicesError } from "./errors.js";
 import { themeMermaidSvg } from "./mermaidTheme.js";
 import { collectMedia, parseViewerDocument } from "./parseViewer.js";
 import { serviceStateAt } from "./services.js";
@@ -121,7 +121,7 @@ test("inline HTML nests Markdown and references without flattening them", () => 
 
 test("inline HTML handles adjacent, unmatched and void tags without reinterpreting text", () => {
   const document = parseViewerDocument(
-    "Keys: <kbd>Ctrl</kbd><kbd>Enter</kbd> &lt;b&gt; <span>open<br>line<!--diffmap-inline:0-->",
+    "Keys: <kbd>Ctrl</kbd><kbd>Enter</kbd> &lt;b&gt; <span>open<br>line<!--productdoc-inline:0-->",
   );
   assert.ok(!(document instanceof Error));
   const paragraph = document.nodes[0];
@@ -182,7 +182,7 @@ test("a parsed mermaid diagram, themed, matches drawing it in that theme", async
   const file = path.join(packageRoot, "fixtures", "diagram-diffs", "README.md");
   // A label may quote a theme stand-in; it must stay as written.
   const quoting =
-    '```mermaid\nflowchart TD\n  A["var(--diffmap-mermaid-bg) in the diffmap mermaid font"] --> B\n```\n';
+    '```mermaid\nflowchart TD\n  A["var(--productdoc-mermaid-bg) in the productdoc mermaid font"] --> B\n```\n';
   const document = parseViewerDocument(
     `${await fs.readFile(file, "utf8")}\n${quoting}`,
     file,
@@ -970,7 +970,7 @@ test("parseViewerDocument fails on services errors with the file line", () => {
     'step "Say hi"',
     "  API -> Auth: hi",
   ]);
-  assert.equal(unknown instanceof DiffmapServicesError, true);
+  assert.equal(unknown instanceof ProductdocServicesError, true);
   assert.match(String(unknown), /spec\.md \(line 7\): Unknown service Auth/);
   const undeclared = parseServicesSpec([
     "service API",
@@ -1007,8 +1007,8 @@ test("parseViewerDocument fails on services errors with the file line", () => {
 test("parseViewerDocument fails on broken mermaid with file and diagram", () => {
   const source = brokenMermaidSpec();
   const parsed = parseViewerDocument(source, "broken.md");
-  assert.equal(parsed instanceof DiffmapMermaidError, true);
-  if (!(parsed instanceof DiffmapMermaidError)) return;
+  assert.equal(parsed instanceof ProductdocMermaidError, true);
+  if (!(parsed instanceof ProductdocMermaidError)) return;
   assert.equal(parsed.path, "broken.md");
   assert.equal(parsed.where, "diagram 1, line 3");
   assert.match(String(parsed.reason), /Invalid mermaid header: "flwochart TD"/);
@@ -1031,8 +1031,8 @@ not a diagram
 \`\`\`
 `;
   const parsed = parseViewerDocument(source, "two.md");
-  assert.equal(parsed instanceof DiffmapMermaidError, true);
-  if (!(parsed instanceof DiffmapMermaidError)) return;
+  assert.equal(parsed instanceof ProductdocMermaidError, true);
+  if (!(parsed instanceof ProductdocMermaidError)) return;
   assert.equal(parsed.where, "diagram 2, line 8");
   assert.match(parsed.message, /in two\.md \(diagram 2, line 8\)/);
 });
@@ -1046,8 +1046,8 @@ A --> B
 ::
 `;
   const parsed = parseViewerDocument(source, "mdc.md");
-  assert.equal(parsed instanceof DiffmapMermaidError, true);
-  if (!(parsed instanceof DiffmapMermaidError)) return;
+  assert.equal(parsed instanceof ProductdocMermaidError, true);
+  if (!(parsed instanceof ProductdocMermaidError)) return;
   assert.equal(parsed.where, "diagram 1, line 3");
 });
 
@@ -1058,8 +1058,8 @@ test("startServer does not listen when mermaid is invalid", async () => {
       workspaceRoot: dir,
       port: 0,
     });
-    assert.equal(started instanceof DiffmapMermaidError, true);
-    if (!(started instanceof DiffmapMermaidError)) return;
+    assert.equal(started instanceof ProductdocMermaidError, true);
+    if (!(started instanceof ProductdocMermaidError)) return;
     assert.equal(started.path, page);
     assert.equal(started.where, "diagram 1, line 3");
   });
@@ -1072,8 +1072,8 @@ test("shareMarkdownFile does not call gh when mermaid is invalid", async () => {
       filePath: dir,
       isPublic: false,
     });
-    assert.equal(shared instanceof DiffmapMermaidError, true);
-    if (!(shared instanceof DiffmapMermaidError)) return;
+    assert.equal(shared instanceof ProductdocMermaidError, true);
+    if (!(shared instanceof ProductdocMermaidError)) return;
     assert.equal(shared.path, page);
   });
 });
@@ -1165,7 +1165,7 @@ test("serve and share preserve unchanged supporting files at their pinned snapsh
     try {
       for (const rev of [sha, `${base}..${sha}`]) {
         const response: Response = await fetch(
-          `${server.url}/__diffmap/source?${new URLSearchParams({ rev, path: "helper.ts", start: "1", end: "2" })}`,
+          `${server.url}/__productdoc/source?${new URLSearchParams({ rev, path: "helper.ts", start: "1", end: "2" })}`,
         );
         assert.equal(response.status, 200);
         assert.deepEqual(await response.json(), {
@@ -1185,7 +1185,7 @@ test("serve and share preserve unchanged supporting files at their pinned snapsh
       ];
       for (const params of invalid) {
         const response: Response = await fetch(
-          `${server.url}/__diffmap/source?${new URLSearchParams(params)}`,
+          `${server.url}/__productdoc/source?${new URLSearchParams(params)}`,
         );
         assert.equal(response.status, 400);
       }
@@ -1334,7 +1334,7 @@ test("shareMarkdownFile refuses local media before calling gh", async () => {
     });
     assert.equal(
       String(shared),
-      "DiffmapShareError: product-doc share failed: a shared gist cannot show local images or videos (media/before.png, ../after.mp4 in README.md). Link them by https URL, or view the spec with serve",
+      "ProductdocShareError: product-doc share failed: a shared gist cannot show local images or videos (media/before.png, ../after.mp4 in README.md). Link them by https URL, or view the spec with serve",
     );
   });
 });
@@ -1343,35 +1343,35 @@ function mermaidCliMessage(filePath: string) {
   return `product-doc could not parse mermaid in ${filePath} (diagram 1, line 3): Invalid mermaid header: "flwochart TD". Expected "graph TD", "flowchart LR", "stateDiagram-v2", etc.`;
 }
 
-test("diffmap serve exits non-zero on broken mermaid", async () => {
+test("product-doc serve exits non-zero on broken mermaid", async () => {
   await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
     const result = await runCli(["serve", dir]);
     assert.equal(result.exitCode, 1);
     assert.equal(
       `${result.stdout}${result.stderr}`,
-      `Error (DIFFMAP): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^diffmap /, "")}\n`,
+      `Error (PRODUCTDOC): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^product-doc /, "")}\n`,
     );
   });
 });
 
-test("bare diffmap <spec> exits non-zero on broken mermaid", async () => {
+test("bare product-doc <spec> exits non-zero on broken mermaid", async () => {
   await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
     const result = await runCli([dir]);
     assert.equal(result.exitCode, 1);
     assert.equal(
       `${result.stdout}${result.stderr}`,
-      `Error (DIFFMAP): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^diffmap /, "")}\n`,
+      `Error (PRODUCTDOC): Failed to serve ${dir}: ${mermaidCliMessage(page).replace(/^product-doc /, "")}\n`,
     );
   });
 });
 
-test("diffmap share exits non-zero on broken mermaid", async () => {
+test("product-doc share exits non-zero on broken mermaid", async () => {
   await withTempSpec(brokenMermaidSpec(), async (dir, page) => {
     const result = await runCli(["share", dir]);
     assert.equal(result.exitCode, 1);
     assert.equal(
       `${result.stdout}${result.stderr}`.trimEnd(),
-      `code: DIFFMAP\nmessage: ${JSON.stringify(mermaidCliMessage(page))}`,
+      `code: PRODUCTDOC\nmessage: ${JSON.stringify(mermaidCliMessage(page))}`,
     );
   });
 });

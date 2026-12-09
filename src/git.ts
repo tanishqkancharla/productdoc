@@ -14,7 +14,7 @@ import {
   type Changes,
   type Rev,
 } from "./changes.js";
-import { DiffmapGitError } from "./errors.js";
+import { ProductdocGitError } from "./errors.js";
 import type { ChangeCard, ViewerDocument } from "./parseViewer.js";
 import type { SourceDefinition } from "./definitions.js";
 
@@ -32,9 +32,9 @@ const WORKTREE = Symbol("worktree");
 export async function readChanges(
   root: string,
   rev: Rev,
-): Promise<Changes | DiffmapGitError> {
+): Promise<Changes | ProductdocGitError> {
   if (!isRev(rev))
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `"${rev}" is not a commit SHA, a SHA range, or one of working, staged, unstaged, all.`,
       failureReason: "bad_rev",
     });
@@ -48,7 +48,7 @@ export async function readChanges(
 async function resolveRev(
   root: string,
   rev: Rev,
-): Promise<{ base: Side; head: Side; title: string } | DiffmapGitError> {
+): Promise<{ base: Side; head: Side; title: string } | ProductdocGitError> {
   if (rev === WORKING)
     return { base: "HEAD", head: WORKTREE, title: "Uncommitted changes" };
   if (rev === STAGED)
@@ -263,7 +263,7 @@ async function resolveCommit(root: string, sha: string) {
     `${sha}^{commit}`,
   ]);
   if (resolved instanceof Error)
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `Commit ${sha} is not in this repository.`,
       failureReason: "commit_missing",
     });
@@ -289,7 +289,7 @@ async function git(root: string, args: string[]) {
     });
     return result.stdout;
   } catch (cause) {
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `git ${args[0]} failed in ${root}`,
       failureReason:
         (cause as NodeJS.ErrnoException).code === "ENOENT"
@@ -318,7 +318,7 @@ export async function listDeltas(
   root: string,
   /** The open rev; the list reaches back far enough to show it. */
   include?: Rev,
-): Promise<Delta[] | DiffmapGitError> {
+): Promise<Delta[] | ProductdocGitError> {
   const [unstaged, staged, untracked] = await Promise.all([
     git(root, ["diff", "--numstat", "-z", "--relative"]),
     git(root, ["diff", "--cached", "--numstat", "-z", "--relative"]),
@@ -473,10 +473,10 @@ function totals(entries: NumstatEntry[]) {
 export async function readSnapshotReference(
   root: string,
   reference: { rev: string; path: string; start?: number; end?: number },
-): Promise<SourceDefinition | DiffmapGitError> {
+): Promise<SourceDefinition | ProductdocGitError> {
   const { rev, path: file } = reference;
   if (!isCommitRev(rev))
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `Invalid snapshot rev: ${rev}.`,
       failureReason: "bad_rev",
     });
@@ -484,7 +484,7 @@ export async function readSnapshotReference(
     !file ||
     !path.resolve(root, file).startsWith(path.resolve(root) + path.sep)
   )
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: "Path escapes the workspace.",
       failureReason: "path_escapes",
     });
@@ -492,12 +492,12 @@ export async function readSnapshotReference(
   if (commit instanceof Error) return commit;
   const contents = await git(root, ["cat-file", "blob", `${commit}:./${file}`]);
   if (contents instanceof Error)
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `${file} does not exist at ${rev}.`,
       failureReason: "file_missing_at_rev",
     });
   if (contents.includes("\0"))
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `${file} is binary at ${rev}.`,
       failureReason: "binary_at_rev",
     });
@@ -505,7 +505,7 @@ export async function readSnapshotReference(
   const start = reference.start ?? 1;
   const end = reference.end ?? Math.max(1, lines);
   if (reference.end !== undefined && end > lines)
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `[[${rev}:${file}]]: line ${String(end)} is past the end of ${file} (${String(lines)} lines) after ${rev}.`,
       failureReason: "line_past_end",
     });
@@ -515,7 +515,7 @@ export async function readSnapshotReference(
     start < 1 ||
     end < start
   )
-    return new DiffmapGitError({
+    return new ProductdocGitError({
       reason: `Invalid line range for ${file}.`,
       failureReason: "line_range",
     });
@@ -526,7 +526,7 @@ export async function readSnapshotReference(
 export async function readDocumentChanges(
   root: string,
   document: Pick<ViewerDocument, "references" | "changeCards">,
-): Promise<Map<Rev, Changes> | DiffmapGitError> {
+): Promise<Map<Rev, Changes> | ProductdocGitError> {
   // Uncommitted revs are read live; only commits are checked and snapshotted.
   const commitCards = document.changeCards.filter((card) =>
     isCommitRev(card.rev),
@@ -548,7 +548,7 @@ export async function readDocumentChanges(
       (listedPath) => !files.some((file) => file.path === listedPath),
     );
     if (missing !== undefined)
-      return new DiffmapGitError({
+      return new ProductdocGitError({
         reason: `changes ${card.rev} lists ${missing}, but it is not changed in ${card.rev}.`,
         failureReason: "changes_file_unchanged",
       });
@@ -574,7 +574,7 @@ export async function readDocumentChanges(
     const lines =
       file.contents?.new === undefined ? 0 : countLines(file.contents.new);
     if (reference.end > lines)
-      return new DiffmapGitError({
+      return new ProductdocGitError({
         reason: `${label}: line ${String(reference.end)} is past the end of ${reference.path} (${String(lines)} lines) after ${reference.rev}.`,
         failureReason: "line_past_end",
       });

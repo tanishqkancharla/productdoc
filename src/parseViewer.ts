@@ -15,10 +15,10 @@ import {
 import { isRev, type Rev } from "./changes.js";
 import { notesProblem } from "./codeNotes.js";
 import {
-  DiffmapAnnotationError,
-  DiffmapGalleryError,
-  DiffmapParseError,
-  DiffmapServicesError,
+  ProductdocAnnotationError,
+  ProductdocGalleryError,
+  ProductdocParseError,
+  ProductdocServicesError,
 } from "./errors.js";
 import { GALLERY_LAYOUTS } from "./media.js";
 import { parseMermaidDiagram } from "./mermaid.js";
@@ -109,18 +109,18 @@ export type ViewerElementAttrs = {
 export function parseViewerDocument(source: string, path = "spec") {
   const tree = errore.try({
     try: () => parseAST(source),
-    catch: (cause) => new DiffmapParseError({ cause }),
+    catch: (cause) => new ProductdocParseError({ cause }),
   });
   if (tree instanceof Error) return tree;
   const nodes = tree.nodes.flatMap((node) => fromNode(node));
   const galleryProblem = findGalleryProblem(nodes);
   if (galleryProblem !== undefined)
-    return new DiffmapGalleryError({ path, reason: galleryProblem });
+    return new ProductdocGalleryError({ path, reason: galleryProblem });
   const fences = collectFences(nodes);
   const changeCards: ChangeCard[] = [];
   for (const fence of fences) {
     if (fence.kind === "code" && fence.lang.startsWith("source-diff")) {
-      return new DiffmapAnnotationError({
+      return new ProductdocAnnotationError({
         reason: `"${fence.lang}" fences were removed. Commit the change, then use a changes fence with the commit SHA and link lines with [[<sha>:path#L12-L30]]`,
         failureReason: "removed_fence",
       });
@@ -136,7 +136,7 @@ export function parseViewerDocument(source: string, path = "spec") {
         notes: fence.notes,
       });
       if (problem !== undefined)
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: problem,
           failureReason: "code_notes",
         });
@@ -145,7 +145,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     if (fence.kind === "preview") {
       if (fence.inlineHtml !== undefined) continue;
       if (fence.inlineTsx !== undefined && fence.stories.length === 0)
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason:
             'a tsx preview fence exports at least one story, as in a preview file: export const Primary = { args: { label: "Save" } }',
           failureReason: "preview_story",
@@ -158,12 +158,12 @@ export function parseViewerDocument(source: string, path = "spec") {
         fence.stories.flatMap((line) => devAppOrigin(line) ?? []),
       );
       if (apps.size > 1)
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: `a spec shows one running dev app, but this preview names ${[...apps].join(" and ")}. Use one port, or preview files for the other app`,
           failureReason: "preview_story",
         });
       if (fence.stories.length === 0 || invalid !== undefined)
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason:
             invalid === undefined
               ? "a preview fence lists at least one preview, one per line: a preview file's export, such as media/Button.preview.tsx#Primary, an HTML file such as media/email.html, a URL such as http://localhost:3000/settings, or a Storybook story ID"
@@ -174,7 +174,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     }
     if (fence.kind === "flow") {
       if (fence.problem !== undefined)
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: fence.problem,
           failureReason: "flow",
         });
@@ -182,7 +182,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     }
     if (fence.kind !== "changes") continue;
     if (!isRev(fence.rev)) {
-      return new DiffmapAnnotationError({
+      return new ProductdocAnnotationError({
         reason: `Invalid changes "${fence.rev}". Use a commit SHA, a SHA range (a1b2c3d..e4f5a6b), or leave it empty for uncommitted changes`,
         failureReason: "changes_rev",
       });
@@ -192,7 +192,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       (listedPath, index) => listed.indexOf(listedPath) !== index,
     );
     if (duplicate !== undefined) {
-      return new DiffmapAnnotationError({
+      return new ProductdocAnnotationError({
         reason: `changes "${fence.rev}" lists ${duplicate} twice. List each file once, to review or after ignore:`,
         failureReason: "changes_duplicate",
       });
@@ -221,7 +221,7 @@ export function parseViewerDocument(source: string, path = "spec") {
   for (const [offset, fence] of servicesFences.entries()) {
     if (fence.parsed.ok) continue;
     const start = fenceLine(source, "services", offset + 1);
-    return new DiffmapServicesError({
+    return new ProductdocServicesError({
       path,
       where:
         start === undefined
@@ -264,7 +264,7 @@ export function parseViewerDocument(source: string, path = "spec") {
         link.annotation.references.length === 0 ||
         (link.target === "edge" && !/^(0|[1-9]\d*)$/.test(link.id))
       ) {
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: `Invalid or duplicate Mermaid reference for ${target}`,
           failureReason: "mermaid_reference",
         });
@@ -278,7 +278,7 @@ export function parseViewerDocument(source: string, path = "spec") {
       line.text.includes("[[") &&
       (line.references.length === 0 || !proseAnnotations.includes(line))
     ) {
-      return new DiffmapAnnotationError({
+      return new ProductdocAnnotationError({
         reason: `Invalid reference in "${line.text}". Use [[path]], [[path#symbol]], [[path#L12-L30]], or [[<commit>:path#L12-L30]]; source-diff patch references were removed`,
         failureReason: "reference_syntax",
       });
@@ -286,7 +286,7 @@ export function parseViewerDocument(source: string, path = "spec") {
     for (const ref of line.references) {
       if (ref.kind !== "file") continue;
       if (ref.rev !== undefined && ref.symbol !== undefined) {
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: `Symbol references read current files. Use a line range with a commit: [[${ref.rev}:${ref.path}#L12-L30]]`,
           failureReason: "symbol_with_commit",
         });
@@ -297,7 +297,7 @@ export function parseViewerDocument(source: string, path = "spec") {
           !Number.isSafeInteger(ref.end) ||
           ref.end! < ref.start)
       ) {
-        return new DiffmapAnnotationError({
+        return new ProductdocAnnotationError({
           reason: `Invalid file range in "${ref.path}"`,
           failureReason: "line_range",
         });
@@ -509,7 +509,7 @@ function fromElement(
   if (tag === "template")
     return children.flatMap((child) => fromNode(child, literalChildren));
   if (tag === "pre") {
-    // md4x parses ```ts [src/request.ts] into `filename`; diffmap shows it as the title.
+    // md4x parses ```ts [src/request.ts] into `filename`; productdoc shows it as the title.
     return fenceView(
       stringAttr(element, "language"),
       comarkText(children),
@@ -642,7 +642,7 @@ function inlineHtmlChildren(children: ViewerNode[]): ViewerNode[] {
   const raw = children
     .flatMap((child) => (child.type === "html" ? [child.source] : []))
     .join("");
-  let marker = "diffmap-inline:";
+  let marker = "productdoc-inline:";
   while (raw.includes(marker)) marker += ":";
   const source = children
     .map((child, index) =>

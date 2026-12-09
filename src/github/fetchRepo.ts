@@ -14,9 +14,9 @@ import {
 import { WORKING, type Changes, type Rev } from "../changes.ts";
 import {
   configCandidates,
-  parseDiffmapConfig,
+  parseProductdocConfig,
   type ConfigLoad,
-} from "../diffmapConfig.ts";
+} from "../productdocConfig.ts";
 import { githubChangedFiles, type GitHubFile } from "./patch.ts";
 import {
   GitHubRequestError,
@@ -261,7 +261,7 @@ export async function fetchPinnedBlob(
 
 const configCache = new Map<string, Promise<ConfigLoad>>();
 
-/** The nearest `.diffmap/config.json` above the spec at the pinned commit, read from raw.githubusercontent.com. */
+/** The nearest `.productdoc/config.json` (or `.diffmap/config.json`) above the spec at the pinned commit, read from raw.githubusercontent.com. */
 export function fetchPinnedConfig(
   pin: { owner: string; repo: string; sha: string },
   specDir: string,
@@ -286,7 +286,7 @@ export function fetchPinnedConfig(
       const text = await read;
       if (text === undefined) continue;
       try {
-        return { config: parseDiffmapConfig(text) };
+        return { config: parseProductdocConfig(text) };
       } catch (error) {
         return {
           error: `${files[index]!}: ${error instanceof Error ? error.message : String(error)}`,
@@ -297,7 +297,7 @@ export function fetchPinnedConfig(
   })().catch((cause: unknown) => {
     configCache.delete(key);
     return {
-      error: `Couldn't read .diffmap/config.json from GitHub: ${cause instanceof Error ? cause.message : String(cause)}`,
+      error: `Couldn't read config from GitHub: ${cause instanceof Error ? cause.message : String(cause)}`,
     };
   });
   configCache.set(key, request);

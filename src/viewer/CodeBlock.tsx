@@ -81,7 +81,7 @@ export function CodeBlock(props: {
       {props.title !== undefined && (
         <figcaption className={titleClassName}>{props.title}</figcaption>
       )}
-      <pre className={className} data-diffmap-kind="code">
+      <pre className={className} data-productdoc-kind="code">
         <code>{rows}</code>
       </pre>
       <Button
@@ -97,7 +97,7 @@ export function CodeBlock(props: {
               trackCopy(props.lang);
               trackViewerEvent({ event: "code_copied" });
             },
-            (cause) => console.warn("diffmap copy failed", cause),
+            (cause) => console.warn("productdoc copy failed", cause),
           );
         }}
       >
@@ -133,7 +133,7 @@ export function useTokenLines(source: string, lang: string): Token[][] {
         if (!cancelled) setHighlighted({ key, lines });
       })
       .catch((cause) => {
-        console.warn("diffmap code highlight failed", cause);
+        console.warn("productdoc code highlight failed", cause);
       });
     return () => {
       cancelled = true;

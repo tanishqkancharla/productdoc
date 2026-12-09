@@ -9,9 +9,14 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { DiffmapServeError } from "./errors.js";
+import { ProductdocServeError } from "./errors.js";
+import { listRunningProductdocs } from "./registry.js";
 import { createWebsiteServer } from "./website/server.js";
-import { startServer, type DiffmapServer, type ViewerEvent } from "./serve.js";
+import {
+  startServer,
+  type ProductdocServer,
+  type ViewerEvent,
+} from "./serve.js";
 
 const execFileAsync = promisify(execFile);
 const srcDir = fileURLToPath(new URL(".", import.meta.url));
@@ -133,7 +138,7 @@ function httpUrlPort(url: string) {
 
 function assertStarted(
   started: Awaited<ReturnType<typeof startServer>>,
-): DiffmapServer {
+): ProductdocServer {
   assert.equal(
     started instanceof Error,
     false,
@@ -188,7 +193,7 @@ async function fetchOk(url: string) {
   assert.match(body, /Spec fixture/);
 }
 
-async function waitForClosed(server: DiffmapServer, timeoutMs = 10_000) {
+async function waitForClosed(server: ProductdocServer, timeoutMs = 10_000) {
   await Promise.race([
     server.closed,
     delay(timeoutMs).then(() => {
@@ -247,8 +252,8 @@ test(
       workspaceRoot: packageRoot,
       port,
     });
-    assert.equal(blocked instanceof DiffmapServeError, true);
-    if (!(blocked instanceof DiffmapServeError)) return;
+    assert.equal(blocked instanceof ProductdocServeError, true);
+    if (!(blocked instanceof ProductdocServeError)) return;
     assert.match(blocked.message, /already in use/i);
 
     await closeTcp(holder);
@@ -280,7 +285,7 @@ test(
         workspaceRoot: packageRoot,
       }),
     );
-    const response = await fetch(`${started.url}/__diffmap/shutdown`, {
+    const response = await fetch(`${started.url}/__productdoc/shutdown`, {
       method: "POST",
     });
     assert.equal(response.ok, true);
@@ -346,7 +351,7 @@ async function waitForExit(child: ChildProcess, timeoutMs = 15_000) {
 }
 
 async function stopCli(spawned: SpawnedCli, url: string) {
-  const response = await fetch(`${url}/__diffmap/shutdown`, {
+  const response = await fetch(`${url}/__productdoc/shutdown`, {
     method: "POST",
   }).catch(() => undefined);
   if (response === undefined || !response.ok) {
@@ -436,7 +441,7 @@ test(
       }),
     );
     const media = (src: string) =>
-      `${server.url}/__diffmap/media?${new URLSearchParams({ path: src })}`;
+      `${server.url}/__productdoc/media?${new URLSearchParams({ path: src })}`;
     try {
       const whole = await fetch(media("clip.webm"));
       assert.equal(whole.status, 200);
@@ -475,10 +480,13 @@ test(
             )
             .on("error", () => resolve(undefined));
         });
-      assert.equal(await rawStatus("/__diffmap/meta", "attacker.example"), 403);
+      assert.equal(
+        await rawStatus("/__productdoc/meta", "attacker.example"),
+        403,
+      );
       // A path the URL parser rejects fails that request only.
       assert.equal(await rawStatus("//"), 500);
-      assert.equal(await rawStatus("/__diffmap/meta"), 200);
+      assert.equal(await rawStatus("/__productdoc/meta"), 200);
     } finally {
       await server.shutdown();
       await waitForClosed(server);
@@ -507,7 +515,7 @@ test(
       for (const tag of tags) assert.ok(tag.includes(`nonce="${nonce}"`), tag);
       // Any other response opened as a page, such as an SVG from the repo, runs no script at all.
       const media = await fetch(
-        `${server.url}/__diffmap/media?path=../media/after.png`,
+        `${server.url}/__productdoc/media?path=../media/after.png`,
       );
       assert.equal(media.status, 200);
       assert.match(
@@ -533,10 +541,10 @@ test(
       const preloads = [
         ...page.matchAll(/<link\s+rel="preload"\s+href="([^"]+)"/g),
       ].map((match) => match[1]);
-      // main.tsx asks for `/__diffmap/document?${new URLSearchParams({ page })}` and `/__diffmap/spec`; another URL is a second download.
+      // main.tsx asks for `/__productdoc/document?${new URLSearchParams({ page })}` and `/__productdoc/spec`; another URL is a second download.
       assert.deepEqual(preloads, [
-        "/__diffmap/document?page=two+words",
-        "/__diffmap/spec",
+        "/__productdoc/document?page=two+words",
+        "/__productdoc/spec",
       ]);
     } finally {
       await server.shutdown();
@@ -559,7 +567,7 @@ test(
     );
     try {
       const post = (contentType: string, body: string) =>
-        fetch(`${server.url}/__diffmap/telemetry`, {
+        fetch(`${server.url}/__productdoc/telemetry`, {
           method: "POST",
           headers: { "content-type": contentType },
           body,
@@ -597,7 +605,7 @@ test(
         await startServer({ filePath: spec, workspaceRoot: packageRoot }),
       );
       const socket = new WebSocket(
-        `${server.url.replace("http", "ws")}/__diffmap/events`,
+        `${server.url.replace("http", "ws")}/__productdoc/events`,
       );
       try {
         await new Promise((resolve, reject) => {
@@ -608,7 +616,7 @@ test(
         const upgrade = (query: string) =>
           new Promise<number | undefined>((resolve) => {
             http
-              .get(`${server.url}/__diffmap/events${query}`, {
+              .get(`${server.url}/__productdoc/events${query}`, {
                 headers: {
                   connection: "Upgrade",
                   upgrade: "websocket",
@@ -624,13 +632,13 @@ test(
               .on("error", () => resolve(undefined));
           });
         const page = await (await fetch(server.url)).text();
-        const token = /name="diffmap-reload-token" content="([^"]+)"/.exec(
+        const token = /name="productdoc-reload-token" content="([^"]+)"/.exec(
           page,
         )?.[1];
         assert.ok(token !== undefined);
         // A page compares this with its own token to tell a dropped socket from a restarted server.
         const meta = (await (
-          await fetch(`${server.url}/__diffmap/meta`)
+          await fetch(`${server.url}/__productdoc/meta`)
         ).json()) as { reloadToken?: string };
         assert.equal(meta.reloadToken, token);
         assert.equal(await upgrade(""), undefined);
@@ -646,7 +654,7 @@ test(
         await fs.rename(`${file}.tmp`, file);
         assert.equal(await message, path.basename(file));
         const document = (await (
-          await fetch(`${server.url}/__diffmap/document`)
+          await fetch(`${server.url}/__productdoc/document`)
         ).json()) as { viewerDocument?: unknown };
         assert.match(JSON.stringify(document.viewerDocument), /Edited spec/);
       } finally {
@@ -673,7 +681,7 @@ test(
       try {
         const frame = await new Promise<Buffer>((resolve, reject) => {
           http
-            .get(`${server.url}/__diffmap/events`, {
+            .get(`${server.url}/__productdoc/events`, {
               headers: {
                 connection: "Upgrade",
                 upgrade: "websocket",
@@ -712,7 +720,7 @@ test(
       await startServer({ filePath: dir, workspaceRoot: packageRoot }),
     );
     const socket = new WebSocket(
-      `${server.url.replace("http", "ws")}/__diffmap/events`,
+      `${server.url.replace("http", "ws")}/__productdoc/events`,
     );
     const nextMessage = () =>
       new Promise<unknown>((resolve) => {
@@ -726,7 +734,7 @@ test(
         socket.addEventListener("error", reject, { once: true });
       });
       const spec = (await (
-        await fetch(`${server.url}/__diffmap/spec`)
+        await fetch(`${server.url}/__productdoc/spec`)
       ).json()) as { title: string; pages: { slug: string }[] };
       assert.equal(spec.title, "Sessions");
       assert.deepEqual(
@@ -734,7 +742,7 @@ test(
         ["", "write", "cleanup"],
       );
       const page = (await (
-        await fetch(`${server.url}/__diffmap/document?page=cleanup`)
+        await fetch(`${server.url}/__productdoc/document?page=cleanup`)
       ).json()) as { page: { file: string }; viewerDocument: unknown };
       assert.equal(page.page.file, "10-cleanup.md");
       assert.match(JSON.stringify(page.viewerDocument), /Phase 10: Cleanup/);
@@ -799,15 +807,15 @@ test(
     );
     try {
       const config = (await (
-        await fetch(`${server.url}/__diffmap/config`)
+        await fetch(`${server.url}/__productdoc/config`)
       ).json()) as { config: { previews?: { local?: string } } };
       assert.equal(
         config.config.previews?.local,
-        "/__diffmap/previews/previews.html?doc=.diffmap%2Fspecs%2Fbuttons",
+        "/__productdoc/previews/previews.html?doc=.diffmap%2Fspecs%2Fbuttons",
       );
       let page: Response | undefined;
       for (let attempt = 0; attempt < 100; attempt++) {
-        page = await fetch(`${server.url}/__diffmap/previews/previews.html`);
+        page = await fetch(`${server.url}/__productdoc/previews/previews.html`);
         if (page.status === 200) break;
         await delay(100);
       }
@@ -822,12 +830,46 @@ test(
         "frame-ancestors 'self'",
       );
       const escaped = await fetch(
-        `${server.url}/__diffmap/previews/%2e%2e%2f%2e%2e%2fREADME.md`,
+        `${server.url}/__productdoc/previews/%2e%2e%2f%2e%2e%2fREADME.md`,
       );
       assert.equal(escaped.status, 404);
     } finally {
       await server.shutdown();
       await waitForClosed(server);
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "preview build prefers .productdoc/previews.json over legacy .product-doc/previews.json and rejects invalid new config",
+  { timeout: 15_000 },
+  async () => {
+    const { findPreviewBuild } = await import("./previewBuild.js");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "preview-compat-"));
+    try {
+      const specDir = path.join(root, ".productdoc", "specs", "buttons");
+      await fs.mkdir(specDir, { recursive: true });
+      const legacyFile = path.join(root, ".product-doc", "previews.json");
+      await fs.mkdir(path.dirname(legacyFile), { recursive: true });
+      await fs.writeFile(legacyFile, JSON.stringify({ build: "echo legacy" }));
+      const legacyFound = await findPreviewBuild(specDir);
+      assert.ok(legacyFound !== undefined && !(legacyFound instanceof Error));
+      assert.equal(legacyFound.file, legacyFile);
+
+      const newFile = path.join(root, ".productdoc", "previews.json");
+      await fs.writeFile(newFile, JSON.stringify({ build: "echo new" }));
+      const newFound = await findPreviewBuild(specDir);
+      assert.ok(newFound !== undefined && !(newFound instanceof Error));
+      assert.equal(newFound.file, newFile);
+      assert.equal(newFound.config.build, "echo new");
+
+      // Invalid .productdoc/previews.json must report an error rather than falling back to .product-doc/previews.json.
+      await fs.writeFile(newFile, JSON.stringify({ build: "" }));
+      const invalid = await findPreviewBuild(specDir);
+      assert.ok(invalid instanceof Error);
+      assert.match(invalid.message, /\.productdoc\/previews\.json/);
+    } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
   },
@@ -879,7 +921,9 @@ test(
       await startServer({ filePath: specDir, workspaceRoot: root }),
     );
     try {
-      const file = await fetch(`${server.url}/__diffmap/html/media/email.html`);
+      const file = await fetch(
+        `${server.url}/__productdoc/html/media/email.html`,
+      );
       assert.equal(file.status, 200);
       // The page's HTML runs without the viewer's origin, and reports its height so the frame fits it.
       assert.match(
@@ -890,18 +934,18 @@ test(
       assert.match(html, /<p>Saved<\/p>/);
       assert.match(html, /preview-size[\s\S]*<\/body>/);
       const escaped = await fetch(
-        `${server.url}/__diffmap/html/%2e%2e%2f%2e%2e%2f%2e%2e%2fsecret.html`,
+        `${server.url}/__productdoc/html/%2e%2e%2f%2e%2e%2f%2e%2e%2fsecret.html`,
       );
       assert.equal(escaped.status, 404);
 
       const { fingerprint } = await import("./preview/protocol.js");
       const inline = await fetch(
-        `${server.url}/__diffmap/inline-html?hash=${fingerprint("<p>You're unsubscribed</p>")}`,
+        `${server.url}/__productdoc/inline-html?hash=${fingerprint("<p>You're unsubscribed</p>")}`,
       );
       assert.equal(inline.status, 200);
       assert.match(await inline.text(), /You're unsubscribed/);
       const unknown = await fetch(
-        `${server.url}/__diffmap/inline-html?hash=00000000`,
+        `${server.url}/__productdoc/inline-html?hash=00000000`,
       );
       assert.equal(unknown.status, 404);
 
@@ -982,10 +1026,21 @@ test(
         headers: { "sec-fetch-dest": "document" },
       });
       assert.doesNotMatch(await tab.text(), /^app /);
-      const config = await fetch(`${server.url}/__diffmap/config`, {
+      const config = await fetch(`${server.url}/__productdoc/config`, {
         headers: { "sec-fetch-dest": "empty" },
       });
       assert.doesNotMatch(await config.text(), /^app /);
+      // Open pre-migration tabs poll /__diffmap/meta; it must return viewer JSON, never proxy to the dev app.
+      const legacyMeta = await fetch(`${server.url}/__diffmap/meta`, {
+        headers: { "sec-fetch-dest": "empty" },
+      });
+      assert.equal(legacyMeta.status, 200);
+      const legacyBody = (await legacyMeta.json()) as {
+        pid: number;
+        reloadToken: string;
+      };
+      assert.equal(legacyBody.pid, process.pid);
+      assert.ok(legacyBody.reloadToken.length > 0);
     } finally {
       await server.shutdown();
       await waitForClosed(server);
@@ -994,3 +1049,63 @@ test(
     }
   },
 );
+
+test("listRunningProductdocs discovers legacy diffmap registry entries and cleans up dead ones", async () => {
+  const legacyDir = path.join(os.tmpdir(), `diffmap-${os.userInfo().uid}`);
+  await fs.mkdir(legacyDir, { recursive: true, mode: 0o700 });
+  const fakePid = 999_999_001;
+  const deadPid = 999_999_002;
+  const fakeFile = "/tmp/legacy-spec";
+  const legacyServer = http.createServer((req, res) => {
+    if (req.url === "/__diffmap/meta") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          title: "Legacy Server",
+          file: fakeFile,
+          pid: fakePid,
+          reloadToken: "old-token",
+        }),
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise<void>((resolve) =>
+    legacyServer.listen(0, "127.0.0.1", resolve),
+  );
+  const port = (legacyServer.address() as net.AddressInfo).port;
+  const livePath = path.join(legacyDir, `${fakePid}.json`);
+  const deadPath = path.join(legacyDir, `${deadPid}.json`);
+  await fs.writeFile(
+    livePath,
+    JSON.stringify({
+      pid: fakePid,
+      title: "Legacy Server",
+      url: `http://127.0.0.1:${port}`,
+      file: fakeFile,
+    }),
+  );
+  await fs.writeFile(
+    deadPath,
+    JSON.stringify({
+      pid: deadPid,
+      title: "Dead Legacy Server",
+      url: "http://127.0.0.1:1",
+      file: "/tmp/dead-legacy",
+    }),
+  );
+  try {
+    const running = await listRunningProductdocs();
+    assert.ok(!(running instanceof Error), String(running));
+    assert.ok(
+      running.some((entry) => entry.pid === fakePid && entry.file === fakeFile),
+    );
+    await assert.rejects(fs.access(deadPath));
+  } finally {
+    await fs.rm(livePath, { force: true });
+    await fs.rm(deadPath, { force: true });
+    await new Promise((resolve) => legacyServer.close(resolve));
+  }
+});

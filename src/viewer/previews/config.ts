@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import type { ConfigLoad, DeploymentTarget } from "../../diffmapConfig.js";
+import type { ConfigLoad, DeploymentTarget } from "../../productdocConfig.js";
 
 export type { ConfigLoad };
 
-/** Where preview and flow blocks read `.diffmap/config.json`, and, on diffmap.dev, the pull request that fills `previews.preview`. */
+/** Where preview and flow blocks read `.productdoc/config.json` (or legacy `.diffmap/config.json`), and, on diffmap.dev, the pull request that fills `previews.preview`. */
 export type PreviewsSource = {
   load: () => Promise<ConfigLoad>;
   deployment?: DeploymentTarget;
@@ -13,10 +13,10 @@ export type PreviewsSource = {
 
 let served: Promise<ConfigLoad> | undefined;
 
-/** `serve`'s reading of `.diffmap/config.json`, fetched once per page. */
+/** `serve`'s reading of `.productdoc/config.json` (or legacy `.diffmap/config.json`), fetched once per page. */
 const servedConfig: PreviewsSource = {
   load: () =>
-    (served ??= fetch("/__diffmap/config").then(
+    (served ??= fetch("/__productdoc/config").then(
       // SAFETY: `serve` answers with this shape.
       async (response) => (await response.json()) as ConfigLoad,
       (error: unknown) => ({ error: String(error) }),
@@ -30,7 +30,7 @@ export function usePreviewsSource() {
   return useContext(PreviewsSourceContext);
 }
 
-export function useDiffmapConfig() {
+export function useProductdocConfig() {
   const { load } = usePreviewsSource();
   const [config, setConfig] = useState<ConfigLoad | undefined>(undefined);
   useEffect(() => {

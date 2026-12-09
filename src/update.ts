@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
-import { DiffmapUpdateError } from "./errors.js";
+import { ProductdocUpdateError } from "./errors.js";
 
 // Updates stay on the productdoc package, never the legacy Diffmap package.
 export const packageName = "product-doc";
@@ -68,7 +68,7 @@ export function compareVersions(a: string, b: string) {
   const left = parseVersion(a);
   const right = parseVersion(b);
   if (!left || !right) {
-    return new DiffmapUpdateError({
+    return new ProductdocUpdateError({
       reason: `cannot compare versions "${a}" and "${b}"`,
     });
   }
@@ -199,14 +199,14 @@ export async function fetchLatestVersion() {
     signal: AbortSignal.timeout(10_000),
   }).catch(
     (cause) =>
-      new DiffmapUpdateError({
+      new ProductdocUpdateError({
         reason: "could not reach the npm registry",
         cause,
       }),
   );
   if (response instanceof Error) return response;
   if (!response.ok) {
-    return new DiffmapUpdateError({
+    return new ProductdocUpdateError({
       reason: `npm registry responded ${response.status} for ${packageName}`,
     });
   }
@@ -214,7 +214,7 @@ export async function fetchLatestVersion() {
     | { version?: unknown }
     | undefined;
   if (typeof body?.version !== "string") {
-    return new DiffmapUpdateError({
+    return new ProductdocUpdateError({
       reason: `npm registry returned no version for ${packageName}`,
     });
   }
@@ -231,7 +231,7 @@ function execCommand(command: Command) {
         if (cause) {
           const detail = stderr.trim() || stdout.trim() || cause.message;
           resolve(
-            new DiffmapUpdateError({
+            new ProductdocUpdateError({
               reason: `\`${formatCommand(command)}\` failed: ${detail}`,
               cause,
             }),

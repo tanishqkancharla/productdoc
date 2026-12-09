@@ -67,7 +67,7 @@ Installing the skill adds authoring instructions to your agent; it does not inst
 
 Try “Use generate-product-doc to explain how sign-in works,” “Use generate-product-doc to plan this workflow in small changes,” or “Use generate-product-doc to review this branch and explain why it changed.” Give the agent the reader’s question and constraints, not just a list of files.
 
-The agent loads the installed skill and CLI guide, inspects the repository, writes a cover and numbered Markdown pages in .diffmap/specs/, validates the document, and opens a local preview. A plan uses one small independent or commit-sized change per page.
+The agent loads the installed skill and CLI guide, inspects the repository, writes a cover and numbered Markdown pages in .productdoc/specs/, validates the document, and opens a local preview. A plan uses one small independent or commit-sized change per page.
 
 ## Read, question, revise
 
@@ -79,8 +79,8 @@ Contributors can run the checkout’s CLI to test changes that are not in the pu
 
 \`\`\`sh
 npm run cli -- guide
-npm run cli -- validate .diffmap/specs/my-document/
-npm run cli -- serve .diffmap/specs/my-document/
+npm run cli -- validate .productdoc/specs/my-document/
+npm run cli -- serve .productdoc/specs/my-document/
 \`\`\`
 
 These are checkout commands, not public installation instructions. Use the guide emitted by your runtime; the older published Diffmap guide is not a substitute for the successor guide.
@@ -153,7 +153,7 @@ Diffmap is deprecated. Use Productdoc instead. It is the same tool under a new n
 
 ## What stays put
 
-Keep documents in .diffmap/specs/. Productdoc reads them as they are. Shared diffmap.dev links keep opening their documents. DIFFMAP_TELEMETRY and the diffmap configuration directory still apply, so your privacy choices carry over.
+Keep existing documents in .diffmap/specs/, repository settings in .diffmap/config.json, and preview builds in .product-doc/previews.json; Productdoc reads them as they are and never moves your files. New repositories use .productdoc/specs/, .productdoc/config.json, and .productdoc/previews.json. Shared diffmap.dev links keep opening their documents. DIFFMAP_TELEMETRY=0 and ~/.config/diffmap/telemetry-id still apply alongside PRODUCTDOC_TELEMETRY=0 and ~/.config/productdoc/telemetry-id, so your privacy choices and install identity carry over. Existing browser comments and review marks migrate automatically on first open.
 
 ## What happens to diffmap
 
@@ -217,7 +217,7 @@ Opening setup instructions or copying a command does not establish installation.
 
 ## The runtime and shared reader
 
-The successor runtime retains DIFFMAP_TELEMETRY=0 and DO_NOT_TRACK=1 opt-outs and existing configuration locations. Existing published Diffmap releases and shared-viewer behavior are not changed by this website work. Unlisted shared documents are not private. Reader comments are browser-local until copied.
+Productdoc honors PRODUCTDOC_TELEMETRY=0 (or false), DIFFMAP_TELEMETRY=0 (or false), DO_NOT_TRACK=1, CI, PRODUCTDOC_DEV=1, and DIFFMAP_DEV=1 opt-outs. Fresh installations store a random install ID in ~/.config/productdoc/telemetry-id, while existing installations keep reading ~/.config/diffmap/telemetry-id so privacy choices and install identity carry over. Shared documents on share.productdoc.dev and legacy diffmap.dev links send nothing to PostHog. Unlisted shared documents are not private. Reader comments are browser-local until copied.
 
 [Read the runtime telemetry policy](${repository}/blob/main/TELEMETRY.md) · [Ask a privacy question](${repository}/issues)
 `,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SourceReference } from "../annotations.js";
 import type { SourceDefinition, DefinitionResponse } from "../definitions.js";
-import { DiffmapDefinitionError } from "../errors.js";
+import { ProductdocDefinitionError } from "../errors.js";
 import { useGitHubPin } from "../github/pin.ts";
 import { fetchPinnedBlob, findSymbolLineRange } from "../github/fetchRepo.ts";
 import { useHostFiles } from "../host/files.ts";
@@ -12,9 +12,9 @@ export async function requestSource(
   endpoint: "source" | "definition",
   params: URLSearchParams,
 ) {
-  const response = await fetch(`/__diffmap/${endpoint}?${params}`).catch(
+  const response = await fetch(`/__productdoc/${endpoint}?${params}`).catch(
     (cause) =>
-      new DiffmapDefinitionError({
+      new ProductdocDefinitionError({
         reason: "Could not reach the source service.",
         cause,
       }),
@@ -23,21 +23,21 @@ export async function requestSource(
   const result = await response
     .json()
     .then((value) => {
-      // SAFETY: the local diffmap source endpoints own this response shape.
+      // SAFETY: the local productdoc source endpoints own this response shape.
       return value as DefinitionResponse;
     })
     .catch(
       (cause) =>
-        new DiffmapDefinitionError({
+        new ProductdocDefinitionError({
           reason: "Could not read the source response.",
           cause,
         }),
     );
   if (result instanceof Error) return result;
   if (result.error !== undefined)
-    return new DiffmapDefinitionError({ reason: result.error });
+    return new ProductdocDefinitionError({ reason: result.error });
   if (result.definition === undefined)
-    return new DiffmapDefinitionError({ reason: "No definition found." });
+    return new ProductdocDefinitionError({ reason: "No definition found." });
   return result.definition;
 }
 
@@ -81,7 +81,7 @@ export function useSourceReference(
               : contents.message;
           setResolution({
             reference,
-            result: new DiffmapDefinitionError({ reason: message }),
+            result: new ProductdocDefinitionError({ reason: message }),
           });
           return;
         }
@@ -141,7 +141,7 @@ function readHostFileReference(
 ): SourceDefinition | Error {
   const contents = files[reference.path];
   if (contents === undefined) {
-    return new DiffmapDefinitionError({
+    return new ProductdocDefinitionError({
       reason: `No hosted file for ${reference.path}.`,
     });
   }
