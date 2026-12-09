@@ -6,3 +6,4 @@
 ## Rules
 
 - R0006: Load the Maui skill before changing application UI.
+- R0015: Compare skill install and mechanics changes against agent-browser and other popular skills.

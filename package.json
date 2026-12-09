@@ -68,7 +68,8 @@
     "errore": "^0.14.1",
     "incur": "^0.6.1",
     "md4x": "^0.0.29",
-    "parse5": "^7.3.0"
+    "parse5": "^7.3.0",
+    "typescript": "^7.0.2"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "^2.0.0-beta.87",
@@ -94,13 +95,11 @@
     "react-dom": "^19.2.8",
     "storybook": "^10.6.7",
     "tsx": "^4.23.13",
-    "typescript": "7.0.2",
     "vite": "^8.2.2"
   },
   "peerDependencies": {
     "@storybook/react": ">=8",
-    "react": ">=18",
-    "typescript": "^7.0.2"
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "@storybook/react": {

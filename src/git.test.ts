@@ -309,6 +309,38 @@ test("readChanges working includes staged, unstaged, deleted, and untracked file
   });
 });
 
+test("readChanges working and listDeltas skip untracked node_modules without .gitignore", async () => {
+  await withRepo(async (root) => {
+    await fs.mkdir(path.join(root, "node_modules", "pkg"), { recursive: true });
+    await fs.mkdir(path.join(root, "packages", "web", "node_modules", "dep"), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(root, "node_modules", "pkg", "index.js"),
+      "export const huge = 1;\n".repeat(20),
+    );
+    await fs.writeFile(
+      path.join(root, "packages", "web", "node_modules", "dep", "index.js"),
+      "export const nested = 1;\n".repeat(20),
+    );
+    await fs.writeFile(path.join(root, "src.ts"), "line1\nline2\n");
+
+    const changes = await readChanges(root, "working");
+    assert.equal(changes instanceof Error, false);
+    if (changes instanceof Error) return;
+    assert.deepEqual(
+      summary(changes).map((file) => file.path),
+      ["src.ts"],
+    );
+
+    const deltas = await listDeltas(root);
+    assert.equal(deltas instanceof Error, false);
+    if (deltas instanceof Error) return;
+    const unstaged = deltas.find((delta) => delta.kind === "unstaged");
+    assert.equal(unstaged?.additions, 2);
+  });
+});
+
 test("readChanges working shows a path removed from the index but kept on disk once", async () => {
   await withRepo(async (root, git) => {
     // keep.ts is unchanged on disk, so it is not a change at all.

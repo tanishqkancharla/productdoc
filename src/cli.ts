@@ -167,6 +167,14 @@ const cli = Cli.create("product-doc", {
     description:
       "Check a spec's syntax, diagrams, and annotations without starting a server",
     args: serveArgs,
+    options: z.object({
+      root: z
+        .string()
+        .optional()
+        .describe(
+          "Workspace root for source links (defaults to current directory)",
+        ),
+    }),
     output: z.object({
       file: z.string(),
       valid: z.literal(true),
@@ -176,10 +184,67 @@ const cli = Cli.create("product-doc", {
       trackCommand("validate");
       const { parseSpec, readSpec } = await import("./readSpec.js");
       const file = resolveFromInvokeCwd(c.args.file);
+      const workspaceRoot =
+        c.options.root === undefined
+          ? resolveFromInvokeCwd(".")
+          : resolveFromInvokeCwd(c.options.root);
       const read = await readSpec(file);
       const result = read instanceof Error ? read : parseSpec(read);
       if (result instanceof Error)
         return c.error({ code: "PRODUCTDOC", message: result.message });
+      const { isCommitRev } = await import("./changes.js");
+      const hasWorkspaceRefs = result.some((page) =>
+        page.document.references.some(
+          (reference) =>
+            reference.kind === "file" && reference.rev === undefined,
+        ),
+      );
+      if (hasWorkspaceRefs) {
+        const { readSourceReference } = await import("./definitions.js");
+        const checked = new Set<string>();
+        for (const page of result) {
+          for (const reference of page.document.references) {
+            if (reference.kind !== "file" || reference.rev !== undefined)
+              continue;
+            const params = new URLSearchParams({ path: reference.path });
+            if (reference.symbol !== undefined)
+              params.set("symbol", reference.symbol);
+            if (reference.start !== undefined)
+              params.set("start", String(reference.start));
+            if (reference.end !== undefined)
+              params.set("end", String(reference.end));
+            const key = params.toString();
+            if (checked.has(key)) continue;
+            checked.add(key);
+            const resolved = readSourceReference(workspaceRoot, params);
+            if (resolved instanceof Error)
+              return c.error({
+                code: "PRODUCTDOC",
+                message: `${page.file}: ${resolved.message}`,
+              });
+          }
+        }
+      }
+      const hasCommitRefs = result.some(
+        (page) =>
+          page.document.references.some(
+            (reference) => reference.rev !== undefined,
+          ) || page.document.changeCards.some((card) => isCommitRev(card.rev)),
+      );
+      if (hasCommitRefs) {
+        const { readDocumentChanges } = await import("./git.js");
+        for (const page of result) {
+          const changes = await readDocumentChanges(
+            workspaceRoot,
+            page.document,
+          );
+          if (changes instanceof Error)
+            return c.error({
+              code: "PRODUCTDOC",
+              message: `${page.file}: ${changes.message}`,
+            });
+        }
+      }
       const { checkPreviewFiles } = await import("./previewBuild.js");
       const previews = await checkPreviewFiles(
         read instanceof Error ? file : read.dir,

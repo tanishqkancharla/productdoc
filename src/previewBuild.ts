@@ -91,19 +91,53 @@ export function runPreviewCommand(
   });
 }
 
+function runBuildOnce(
+  build: PreviewBuild,
+  command: string,
+  outDir: string,
+): Promise<{ code: number | undefined; output: string }> {
+  const child = spawn(command, {
+    cwd: build.root,
+    shell: true,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, PRODUCT_DOC_OUT: outDir },
+  });
+  let output = "";
+  child.stdout?.on("data", (chunk: Buffer | string) => {
+    output += String(chunk);
+  });
+  child.stderr?.on("data", (chunk: Buffer | string) => {
+    output += String(chunk);
+  });
+  return new Promise((resolve) => {
+    child.once("error", () => resolve({ code: undefined, output }));
+    child.once("close", (exit) => resolve({ code: exit ?? undefined, output }));
+  });
+}
+
 /** Runs `build` once; resolves to an error when it fails or writes no `previews.html`. */
 export async function buildPreviews(
   build: PreviewBuild,
   outDir: string,
 ): Promise<Error | undefined> {
-  const child = runPreviewCommand(build, build.config.build, outDir);
-  const code = await new Promise<number | undefined>((resolve) => {
-    child.once("error", () => resolve(undefined));
-    child.once("close", (exit) => resolve(exit ?? undefined));
-  });
-  if (code !== 0)
+  let attempt = await runBuildOnce(build, build.config.build, outDir);
+  // Vite 8 blocks concurrent builds while `serve` keeps its preview watcher open.
+  if (
+    attempt.code !== 0 &&
+    !build.config.build.includes("--bypass-lock") &&
+    attempt.output.includes("--bypass-lock")
+  ) {
+    attempt = await runBuildOnce(
+      build,
+      `${build.config.build} --bypass-lock`,
+      outDir,
+    );
+  }
+  if (attempt.output.length > 0) process.stderr.write(attempt.output);
+  if (attempt.code !== 0)
     return new Error(
-      `The preview build in ${build.file} failed${code === undefined ? "" : ` with exit code ${code}`}; its output is above.`,
+      `The preview build in ${build.file} failed${attempt.code === undefined ? "" : ` with exit code ${attempt.code}`}; its output is above.`,
     );
   const page = await fs
     .stat(path.join(outDir, "previews.html"))

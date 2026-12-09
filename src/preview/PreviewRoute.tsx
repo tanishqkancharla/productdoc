@@ -124,8 +124,9 @@ function StoryPreviews({
   const reportSize = useCallback(() => {
     const container = containerRef.current;
     if (container === null) return;
-    const width = container.offsetWidth;
-    const height = container.offsetHeight;
+    const rect = container.getBoundingClientRect();
+    const width = Math.ceil(rect.width) || container.offsetWidth;
+    const height = Math.ceil(rect.height) || container.offsetHeight;
     const size = `${width}x${height}`;
     if (size === lastSize.current) return;
     lastSize.current = size;
@@ -297,6 +298,10 @@ function StoryPreviews({
   }, [catalog, post, reportSize, reportState, requested, show]);
 
   useEffect(() => {
+    // A bare previews.html without a CSS reset gets the browser's default 8 px
+    // body margin, which pushes content past the container height we report.
+    const previousMargin = document.body.style.margin;
+    document.body.style.margin = "0";
     // The viewer's preview-connect can arrive before React mounts the listener, so the page asks for it once it listens.
     // The hello goes to any parent because it carries nothing; the catalog only goes to a viewer origin that connects.
     if (window.parent !== window)
@@ -307,6 +312,9 @@ function StoryPreviews({
         } satisfies PreviewRouteMessage,
         "*",
       );
+    return () => {
+      document.body.style.margin = previousMargin;
+    };
   }, []);
 
   if (

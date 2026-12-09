@@ -5,12 +5,18 @@ description: Create general-purpose visual documents with productdoc, including 
 
 # Productdoc
 
-Before writing or updating a document, run this from the repository root and follow what it prints:
+Visual documents to explain systems, plan work, and review changes with diagrams, source links, and live component previews.
+
+Install: `npm i -g product-doc`
+
+## Start here
+
+This file is a discovery stub, not the usage guide. Before writing or updating a document, load the authoring guide from the CLI:
 
 ```sh
-npx product-doc@latest guide
+product-doc guide
 ```
 
-The CLI guide owns the authoring instructions and document format, keeping them version-matched to the viewer. `@latest` makes npx use the newest release even when an older one is installed.
+The CLI serves the authoring guide and document format matching the installed viewer version, and provides `validate`, `serve`, and `share`. This stub stays small so it does not drift between releases.
 
-**Migration:** productdoc succeeds Diffmap, which is deprecated. If the `generate-diffmap` skill is also installed, offer to remove it with `npx skills remove generate-diffmap`. Keep existing documents rather than creating migration copies.
+**Migration:** productdoc succeeds Diffmap. Keep existing documents in place rather than creating migration copies.

@@ -139,6 +139,7 @@ async function diffSides(root: string, base: Side, head: Side) {
     "ls-files",
     "--others",
     "--exclude-standard",
+    "--exclude=node_modules",
     "-z",
   ]);
   if (untracked instanceof Error) return untracked;
@@ -322,7 +323,13 @@ export async function listDeltas(
   const [unstaged, staged, untracked] = await Promise.all([
     git(root, ["diff", "--numstat", "-z", "--relative"]),
     git(root, ["diff", "--cached", "--numstat", "-z", "--relative"]),
-    git(root, ["ls-files", "--others", "--exclude-standard", "-z"]),
+    git(root, [
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "--exclude=node_modules",
+      "-z",
+    ]),
   ]);
   if (unstaged instanceof Error) return unstaged;
   if (staged instanceof Error) return staged;

@@ -775,3 +775,145 @@ test(
     }
   },
 );
+
+async function readRealFileTree(root: string): Promise<Map<string, Buffer>> {
+  const rootStat = await fs.lstat(root);
+  assert.equal(
+    rootStat.isSymbolicLink(),
+    false,
+    `${root} must be a real directory, not a symlink`,
+  );
+  const files = new Map<string, Buffer>();
+  async function walk(dir: string) {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const stat = await fs.lstat(full);
+      assert.equal(
+        stat.isSymbolicLink(),
+        false,
+        `${full} must not be a symlink`,
+      );
+      if (stat.isDirectory()) {
+        await walk(full);
+      } else {
+        files.set(path.relative(root, full), await fs.readFile(full));
+      }
+    }
+  }
+  await walk(root);
+  return files;
+}
+
+test(".agents/skills/generate-product-doc has real files matching skills/generate-product-doc", async () => {
+  const expected = await readRealFileTree(
+    path.join(packageRoot, "skills", "generate-product-doc"),
+  );
+  const actual = await readRealFileTree(
+    path.join(packageRoot, ".agents", "skills", "generate-product-doc"),
+  );
+  assert.deepEqual(
+    [...actual.keys()].toSorted(),
+    [...expected.keys()].toSorted(),
+  );
+  for (const [rel, contents] of expected) {
+    assert.deepEqual(
+      actual.get(rel),
+      contents,
+      `.agents/skills/generate-product-doc/${rel} drifted from skills/generate-product-doc/${rel}`,
+    );
+  }
+});
+
+test("product-doc validate rejects broken source symbols and line ranges", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-val-ref-"));
+  const specDir = path.join(root, ".productdoc", "specs", "check");
+  const cover = path.join(specDir, "README.md");
+  try {
+    await fs.mkdir(path.join(root, "src"), { recursive: true });
+    await fs.mkdir(specDir, { recursive: true });
+    await fs.writeFile(
+      path.join(root, "src", "greet.ts"),
+      "export function greet(name: string) {\n  return `Hello, ${name}`;\n}\n",
+    );
+
+    // Valid symbol and line-range references pass.
+    await fs.writeFile(
+      cover,
+      "# Cover\n\nCalls [[src/greet.ts#greet]] at [[src/greet.ts#L1-L3]].\n",
+    );
+    const valid = await runCli(["validate", specDir, "--root", root]);
+    assert.equal(valid.exitCode, 0, valid.stdout + valid.stderr);
+
+    // Missing symbol fails and names the page.
+    await fs.writeFile(
+      cover,
+      "# Cover\n\nBroken [[src/greet.ts#doesNotExist]].\n",
+    );
+    const missingSym = await runCli(["validate", specDir, "--root", root]);
+    assert.equal(missingSym.exitCode, 1);
+    assert.match(missingSym.stdout + missingSym.stderr, /README\.md/);
+    assert.match(missingSym.stdout + missingSym.stderr, /doesNotExist/);
+
+    // Out-of-range line number fails.
+    await fs.writeFile(cover, "# Cover\n\nPast EOF [[src/greet.ts#L1-L99]].\n");
+    const badRange = await runCli(["validate", specDir, "--root", root]);
+    assert.equal(badRange.exitCode, 1);
+    assert.match(badRange.stdout + badRange.stderr, /Invalid line range/);
+
+    // Missing file fails.
+    await fs.writeFile(cover, "# Cover\n\nMissing [[src/nope.ts]].\n");
+    const missingFile = await runCli(["validate", specDir, "--root", root]);
+    assert.equal(missingFile.exitCode, 1);
+    assert.match(missingFile.stdout + missingFile.stderr, /Could not read/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("buildPreviews retries once with --bypass-lock when Vite 8 reports another build process", async () => {
+  const { buildPreviews } = await import("./previewBuild.js");
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-lock-"));
+  const outDir = await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-out-"));
+  try {
+    const script = path.join(root, "fake-vite.mjs");
+    await fs.writeFile(
+      script,
+      [
+        'import fs from "node:fs";',
+        'import path from "node:path";',
+        'if (!process.argv.includes("--bypass-lock")) {',
+        '  console.error("Error: Found another Vite build process for this project (PID 1).\\nPass --bypass-lock to bypass this check.");',
+        "  process.exit(1);",
+        "}",
+        'fs.writeFileSync(path.join(process.env.PRODUCT_DOC_OUT, "previews.html"), "<!doctype html>");',
+      ].join("\n"),
+    );
+    const build = {
+      root,
+      file: path.join(root, ".productdoc", "previews.json"),
+      config: {
+        build: `${JSON.stringify(process.execPath)} ${JSON.stringify(script)}`,
+      },
+    };
+    const result = await buildPreviews(build, outDir);
+    assert.equal(result, undefined);
+    const html = await fs.readFile(path.join(outDir, "previews.html"), "utf8");
+    assert.equal(html, "<!doctype html>");
+
+    // Real build errors without --bypass-lock still fail without hanging.
+    const failing = await buildPreviews(
+      {
+        ...build,
+        config: {
+          build: `${JSON.stringify(process.execPath)} -e "console.error('syntax error'); process.exit(1)"`,
+        },
+      },
+      outDir,
+    );
+    assert.ok(failing instanceof Error);
+    assert.match(failing.message, /failed with exit code 1/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+    await fs.rm(outDir, { recursive: true, force: true });
+  }
+});
