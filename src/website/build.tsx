@@ -95,8 +95,8 @@ ${examplePrompt}
 
 Install: npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 Public skill source: ${repository}/tree/main/skills/generate-product-doc
-CLI guide: npx product-doc@latest guide
-Running the CLI does not install the skill. Load generate-product-doc in your agent after installation.
+CLI: npm i -g product-doc, then product-doc guide
+Installing the CLI does not install the skill. Load generate-product-doc in your agent after installation.
 
 ## Documentation
 

@@ -351,7 +351,7 @@ const faqs: { q: string; a: React.ReactNode }[] = [
           npx skills add tanishqkancharla/productdoc --skill
           generate-product-doc
         </code>
-        . Your agent fetches the CLI from npm when it needs it.
+        . Your agent installs the CLI from npm the first time it needs it.
       </>
     ),
   },

@@ -27,7 +27,7 @@ npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 
 For a non-interactive Amp installation, add `--agent amp --yes`. Then ask your agent to use `generate-product-doc` to explain a system, plan work, or review changes. If the current session does not discover the installed skill, reload its skills or start a new session.
 
-Installing the skill and acquiring the CLI are separate steps. The skill is a short pointer: your agent loads the full instructions from `npx product-doc@latest guide`, which acquires the CLI from npm and keeps its instructions version-matched to the viewer. Running that command alone does not install the skill. When the stub itself changes, update it with `npx skills update generate-product-doc`.
+Installing the skill and installing the CLI are separate steps. The skill is a short pointer: it tells your agent to install the CLI once with `npm i -g product-doc`, then load the full instructions from `product-doc guide`, which match the installed viewer. Installing the CLI alone does not install the skill. Nothing updates the CLI on its own: run `product-doc update` for the newest release, and `npx skills update generate-product-doc` when the stub itself changes.
 
 The skill keeps documents in `.productdoc/specs/<name>/` (existing `.diffmap/specs/` documents keep working without moving files). Productdoc is open source and MIT licensed. Documents are served locally by default; [sharing](#share-a-spec-with-a-link-experimental) uploads a document to share.productdoc.dev.
 
@@ -42,7 +42,7 @@ npx skills remove generate-diffmap
 npx skills add tanishqkancharla/productdoc --skill generate-product-doc
 ```
 
-Then ask your agent for a document as before; the skill runs `npx product-doc@latest guide`. Keep existing documents and shared links rather than copying or deleting them; Productdoc reads both `.productdoc/specs/` and existing `.diffmap/specs/` documents, and keeps `.diffmap/config.json` and `DIFFMAP_TELEMETRY=0` working. No legacy binary alias or automatic installation migration is added.
+Then ask your agent for a document as before; the skill has it install the `product-doc` CLI and run `product-doc guide`. Keep existing documents and shared links rather than copying or deleting them; Productdoc reads both `.productdoc/specs/` and existing `.diffmap/specs/` documents, and keeps `.diffmap/config.json` and `DIFFMAP_TELEMETRY=0` working. No legacy binary alias or automatic installation migration is added.
 
 [The original Diffmap launch video](https://x.com/tanishqk/status/2116212881125691850) shows the review workflow this builds on.
 
@@ -173,7 +173,7 @@ npx product-doc share .productdoc/specs/<name>/   # https://share.productdoc.dev
 npx product-doc share .productdoc/specs/<name>/ --stop
 ```
 
-Anyone with the link can read the document, its media, and the source files it shows. Sharing is invite-only for now: accounts that aren't allowed to share are refused. `product-doc logout` signs out. Specs shared earlier as gists still open at `https://diffmap.dev/g/<gistId>`.
+Anyone with the link can read the document, its media, and the source files it shows. Sharing is in beta and open by invitation: accounts that aren't allowed to share are refused. To ask for access, comment on [issue #63](https://github.com/tanishqkancharla/productdoc/issues/63) or DM [@tanishqk](https://x.com/tanishqk) on X. `product-doc logout` signs out. Specs shared earlier as gists still open at `https://diffmap.dev/g/<gistId>`.
 
 A spec committed to a GitHub pull request also opens at `https://diffmap.dev/<owner>/<repo>/pull/<n>/.diffmap/specs/<name>`, which pins to the pull request's head commit and opens the spec's cover. Its pages keep their file names in the URL, as in `…/commit/<sha>/.diffmap/specs/<name>/02-write-through.md`, since a pinned commit never renames them.
 
