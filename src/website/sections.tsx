@@ -236,7 +236,8 @@ const features: {
   /** A real piece of the viewer, drawn by demo.tsx; otherwise a painted object. */
   mock?: string;
   relic?: Relic;
-  soon?: boolean;
+  /** A short label beside the title, such as a release stage. */
+  badge?: string;
   /** Its words on the left and its picture on the right. */
   side?: boolean;
 }[] = [
@@ -257,9 +258,9 @@ const features: {
   },
   {
     title: "Share a link",
-    body: "Send a document to the people you pick, and publish edits as it changes.",
+    body: "Put a document on a link that anyone who has it can read, and update it as the document changes. Sharing is an invite-only beta.",
     mock: "share",
-    soon: true,
+    badge: "Beta",
     side: true,
   },
   {
@@ -321,7 +322,9 @@ function More() {
             <div className="feature-text">
               <h3>
                 {feature.title}
-                {feature.soon && <span className="soon">Coming soon</span>}
+                {feature.badge && (
+                  <span className="feature-badge">{feature.badge}</span>
+                )}
               </h3>
               <p>{feature.body}</p>
             </div>
@@ -340,7 +343,7 @@ const faqs: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Which agents does it work with?",
-    a: "Coding agents that can load skills and run shell commands. Amp is the first one we support.",
+    a: "Any coding agent that can load skills and run shell commands, such as Claude Code, Codex, Cursor, and Amp. Nothing in productdoc is specific to one agent.",
   },
   {
     q: "What do I need to install?",

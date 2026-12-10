@@ -41,7 +41,7 @@ ${releaseStatus}
 
 ## What you will need
 
-A coding agent with access to your repository and shell, Git, Node.js 22 or newer, npm, and a browser. Amp is the initial onboarding target. You do not need a separate Diffmap runtime.
+A coding agent with access to your repository and shell, Git, Node.js 22 or newer, npm, and a browser. You do not need a separate Diffmap runtime.
 
 ## Ask your agent to install and use the skill
 
