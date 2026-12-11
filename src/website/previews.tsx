@@ -7,11 +7,17 @@ import "../viewer/styles.css";
 
 // The homepage's preview page: the example app's stories, for the preview block in its documents.
 // Each sits centered on the app's own light page, so it reads as the reader's app.
+document.documentElement.style.background = "#f6f1e8";
+document.body.style.background = "#f6f1e8";
+
 const padded: Decorator = (Story) => (
   <div
     style={{
-      padding: 32,
+      boxSizing: "border-box",
+      minHeight: "100vh",
+      padding: "clamp(10px, 3vw, 24px)",
       display: "flex",
+      alignItems: "center",
       justifyContent: "center",
       background: "#f6f1e8",
     }}

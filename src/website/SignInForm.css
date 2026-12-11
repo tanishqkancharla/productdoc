@@ -1,0 +1,193 @@
+.notely-shell {
+  position: relative;
+  width: min(300px, 100%);
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #e6dac9;
+  background: #fffdf9;
+  box-shadow:
+    0 12px 28px -18px rgb(43 35 32 / 0.22),
+    0 1px 2px rgb(43 35 32 / 0.06);
+  color: #2b2320;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+}
+
+.notely-shell[data-ready] {
+  transition:
+    height 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.notely-shell[data-surface="google"] {
+  border-radius: 12px;
+  border-color: #dadce0;
+  background: #ffffff;
+  box-shadow:
+    0 8px 24px -12px rgb(60 64 67 / 0.2),
+    0 1px 2px rgb(60 64 67 / 0.08);
+  color: #202124;
+  font-family:
+    "Roboto",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.notely-stage {
+  position: relative;
+}
+
+.notely-panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 20px;
+}
+
+@media (max-width: 380px) {
+  .notely-panel {
+    padding: 14px 16px;
+  }
+}
+
+.notely-panel[data-surface="google"] {
+  padding: 0;
+}
+
+.notely-panel[data-leaving] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+}
+
+.notely-panel[data-entering][data-dir="forward"] {
+  animation: notely-in-forward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notely-panel[data-entering][data-dir="back"] {
+  animation: notely-in-back 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notely-panel[data-leaving][data-dir="forward"] {
+  animation: notely-out-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notely-panel[data-leaving][data-dir="back"] {
+  animation: notely-out-back 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notely-google-row {
+  animation: notely-row-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notely-google-row:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.notely-google-row:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.notely-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid #eadfce;
+  border-top-color: #d9603b;
+  border-radius: 50%;
+  animation: notely-spin 650ms linear infinite;
+}
+
+.notely-check-badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 2px;
+  border-radius: 50%;
+  background: #e6f4ea;
+  color: #188038;
+  animation: notely-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.notely-check-badge path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: notely-check-draw 300ms ease-out 110ms forwards;
+}
+
+@keyframes notely-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes notely-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes notely-out-forward {
+  to {
+    opacity: 0;
+    transform: translateX(-20px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes notely-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(20px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes notely-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@keyframes notely-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes notely-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes notely-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notely-shell[data-ready] {
+    transition: none;
+  }
+
+  .notely-panel,
+  .notely-google-row,
+  .notely-check-badge {
+    animation: none !important;
+  }
+
+  .notely-check-badge path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+}

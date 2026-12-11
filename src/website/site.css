@@ -596,7 +596,7 @@ figcaption {
   font-size: 14px;
   line-height: 1.4;
 }
-/* Tells first-time readers there's more below; gone once they scroll. */
+/* Tells readers there's more below; hides while scrolling and returns if idle on a beat. */
 .scroll-cue {
   position: fixed;
   left: 50%;
@@ -611,11 +611,13 @@ figcaption {
   font: 500 11px var(--mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  opacity: 0.75;
+  text-shadow: 0 2px 12px rgb(7 11 20 / 0.85);
+  filter: drop-shadow(0 2px 10px rgb(7 11 20 / 0.7));
+  opacity: 0.78;
   pointer-events: none;
   transition: opacity 0.4s ease;
 }
-:root[data-scrolled] .scroll-cue {
+:root[data-scrolled]:not([data-scroll-idle]) .scroll-cue {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {

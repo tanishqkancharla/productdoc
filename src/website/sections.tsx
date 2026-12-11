@@ -155,7 +155,7 @@ function ExampleDocument() {
         from={0.53}
         to={0.66}
       />
-      <div className="peek-window" aria-hidden>
+      <div className="peek-window">
         <div className="peek-doc" data-mock="doc" />
       </div>
     </div>
@@ -181,34 +181,27 @@ export const stops: {
 }[] = [
   {
     heading: "How sign-in works",
-    note: "Diagrams show what changes in the flow. Click any box to open its code.",
-    mark: "what changes",
+    note: "Mermaid diff diagrams show what changes in the flow. Click any box to open its code.",
+    mark: "Mermaid diff diagrams",
     target: "Continue with Google",
   },
   {
     heading: "A sign-in, step by step",
-    note: "Step through a request one hop at a time, and see what each service keeps.",
-    mark: "Step through a request",
+    note: "Interactive service diagrams let you step through a request and see what each service keeps.",
+    mark: "Interactive service diagrams",
   },
   {
     heading: "Where sign-in runs",
     note: "Call stacks show where new logic runs, marked against today's code.",
-    mark: "where new logic runs",
+    mark: "Call stacks",
     target: "linkGoogle",
     row: true,
   },
   {
-    heading: "The code that changes",
-    note: "Then the change itself, line by line.",
-    mark: "the change itself",
-    target: "GOOGLE_CLIENT_ID",
-    row: true,
-  },
-  {
     heading: "The sign-in page",
-    note: "And your real components, live and in every state.",
+    note: "User flow previews show you the full interactive user experience using your real components.",
     scribble: "I’m interactive",
-    mark: "your real components",
+    mark: "User flow previews",
   },
 ];
 
@@ -247,8 +240,8 @@ const features: {
     mock: "pages",
   },
   {
-    title: "8 diagrams for your agent to use",
-    body: "Flowcharts, sequences, state machines, services, call stacks, code diffs, and live UI previews and flows. Your agent picks the one that explains the change.",
+    title: "More ways to explain a change",
+    body: "Mermaid diff diagrams, sequence diagrams, state machines, interactive service diagrams, call stacks, and user flow previews. Your agent picks the view that explains the change.",
     mock: "diagrams",
   },
   {

@@ -63,7 +63,7 @@ const loadChanges: ChangesLoader = async (rev) =>
 
 /** The homepage's own preview page, with the example app's stories. */
 const previews: PreviewsSource = {
-  load: async () => ({ config: {} }),
+  load: async () => ({ config: { flows: { transitions: "play" } } }),
   page: "/previews.html",
 };
 
@@ -150,19 +150,14 @@ step "Notely signs her in"
  └── return startSession(user)
 \`\`\`
 
-## The code that changes
-
-\`\`\`diff [auth/providers.ts]
- export const providers = {
-   password: true,
-+  google: { clientId: env.GOOGLE_CLIENT_ID },
- };
-\`\`\`
-
 ## The sign-in page
 
-\`\`\`preview [Sign-in page]
+\`\`\`flow [Signing in with Google]
 notely-sign-in--default
+  notely-sign-in--choose-account: Continue with Google
+    notely-sign-in--link-existing: Pick ada@notely.app
+      notely-sign-in--welcome-back: Link Google to this account
+    notely-sign-in--new-account: Pick ada@gmail.com
 \`\`\`
 
 ## Open questions
@@ -287,8 +282,8 @@ sequenceDiagram
 `,
   },
   {
-    kind: "Flowchart",
-    title: "Flowchart",
+    kind: "Mermaid diff",
+    title: "Mermaid diff diagram",
     source: `## How sign-in works
 
 \`\`\`mermaid diff
@@ -315,8 +310,8 @@ stateDiagram-v2
 `,
   },
   {
-    kind: "Services",
-    title: "Services",
+    kind: "Interactive services",
+    title: "Interactive service diagram",
     source: `## A sign-in
 
 \`\`\`services

@@ -108,6 +108,32 @@
 .peek-doc {
   height: 100%;
 }
+/* Keep the live app readable on phones, with its states above it. */
+@media (max-width: 720px) {
+  .peek-doc [data-productdoc-kind="flow"] > div:has(> [data-states-sidebar]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .peek-doc [data-states-sidebar] {
+    order: -1;
+    border-left: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .peek-doc [data-states-sidebar] nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .peek-doc [data-states-sidebar] nav > div {
+    font-size: 11px;
+    min-height: 24px;
+  }
+  .peek-doc [data-states-sidebar] nav > div > label {
+    display: none;
+  }
+  .peek-doc [data-states-sidebar] nav > div > span[aria-hidden] {
+    display: none;
+  }
+}
 /* The prompt, handwritten in the hero's italic serif, over where the document appears. */
 .ask {
   position: absolute;
@@ -653,13 +679,13 @@
   font-family: var(--head);
   font-style: italic;
   font-size: 16px;
-  /* Ink on the app's light page, so it reads as written over the preview. */
-  fill: #9b4a2c;
+  /* Matches the handwritten prompt over the dark sidebar, pointing at the live app. */
+  fill: #b892ff;
   clip-path: inset(0 100% 0 0);
 }
 .tour-scribble path {
   fill: none;
-  stroke: #9b4a2c;
+  stroke: #b892ff;
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-dasharray: 1;
@@ -955,7 +981,7 @@
   right: 6px;
 }
 /* Each kind of diagram draws at its own size; these even them out. */
-.carousel-slide[data-kind="Services"] > * {
+.carousel-slide[data-kind="Interactive services"] > * {
   zoom: 0.5;
 }
 .carousel-slide[data-kind="Call stack"] > * {
