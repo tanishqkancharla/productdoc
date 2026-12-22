@@ -69,7 +69,7 @@
     "incur": "^0.6.1",
     "md4x": "^0.0.29",
     "parse5": "^7.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "^2.0.0-beta.87",
