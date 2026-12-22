@@ -17,13 +17,13 @@ import {
   isVariableDeclaration,
   type Node,
   type SourceFile,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 import {
   API,
   SymbolFlags,
   type Project,
   type Symbol as TypeScriptSymbol,
-} from "typescript/unstable/sync";
+} from "typescript/sync";
 import * as errore from "errore";
 import { ProductdocDefinitionError } from "./errors.js";
 
@@ -185,7 +185,7 @@ function withProject<T>(
       using resources = new errore.DisposableStack();
       const api = new API({ cwd: workspaceRoot });
       resources.defer(() => api.close());
-      const snapshot = api.updateSnapshot({ openFiles: [fileName] });
+      const snapshot = api.createSnapshot({ openFiles: [fileName] });
       resources.defer(() => snapshot.dispose());
       const project = snapshot.getDefaultProjectForFile(fileName);
       const source = project?.program.getSourceFile(fileName);
