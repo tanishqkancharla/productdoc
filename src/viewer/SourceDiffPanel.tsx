@@ -32,6 +32,7 @@ import {
 } from "../annotations.js";
 import {
   orderForReview,
+  repositoryPin,
   shortRev,
   type Changes,
   type Rev,
@@ -157,6 +158,7 @@ export function SourceDiffPanel(props: {
     setPage(next);
   }
   const { history, selection, changes, source, review } = page;
+  const repository = repositoryPin(page.rev)?.name;
   const definition = history.at(-1);
   const panel = useStyles(styles.panel);
   const header = useStyles(styles.header, styles.dimmed);
@@ -229,6 +231,7 @@ export function SourceDiffPanel(props: {
   // localStorage is per origin, so the path names the document, as for comments.
   const { isReviewed, setReviewed } = useReviewedFiles(
     `productdoc-reviewed:${window.location.pathname}`,
+    repository,
   );
   const changedFiles = useMemo(
     () =>
@@ -380,33 +383,21 @@ export function SourceDiffPanel(props: {
   }, [ready, focusedPath, rangeId, selection, showTitle]);
 
   useEffect(() => {
-    if (
-      !ready ||
-      rangeId === undefined ||
-      rangeStart === undefined ||
-      rangeEnd === undefined
-    ) {
-      return;
-    }
+    if (!ready || selectedLines === null) return;
     viewer.current?.scrollTo({
       type: "range",
-      id: rangeId,
-      range: {
-        start: rangeStart,
-        end: rangeEnd,
-        ...(rangeSide === undefined ? {} : { side: rangeSide }),
-      },
+      ...selectedLines,
       align: "center",
       behavior: "instant",
     });
-  }, [ready, rangeId, rangeStart, rangeEnd, rangeSide]);
+  }, [ready, selectedLines]);
 
   const onTokenClick: CodeViewOptions<string, undefined>["onTokenClick"] = (
     token,
     event,
     context,
   ) => {
-    if (mode !== "local") return;
+    if (mode !== "local" || repository !== undefined) return;
     if (!event.metaKey && !event.ctrlKey) return;
     event.preventDefault();
     const item = context.item;
@@ -446,9 +437,13 @@ export function SourceDiffPanel(props: {
     });
   };
 
-  // A diff's line numbers belong to its rev; a single file's to its current contents.
+  // A named repository's supporting file is a snapshot, not the current file.
   const lineComments = useLineComments(
-    file === undefined ? `panel:${page.rev}` : "panel-file",
+    file === undefined
+      ? `panel:${page.rev}`
+      : repository === undefined
+        ? "panel-file"
+        : `panel-file:${page.rev}`,
   );
   // Pierre only draws the selection it is given, so a gutter drag shows through this state.
   const [dragSelection, setDragSelection] = useState<CodeViewLineSelection>();
@@ -457,8 +452,9 @@ export function SourceDiffPanel(props: {
     undefined
   >["onLineSelectionChange"] = (range, context) =>
     setDragSelection(range ? { id: context.item.id, range } : undefined);
-  const commentedItems = useMemo(() => {
-    const baseItems: CodeViewItem<string>[] =
+  // Pierre needs the same file object when only its line comments change.
+  const baseItems = useMemo<CodeViewItem<string>[]>(
+    () =>
       file === undefined
         ? // SAFETY: changed-file items carry no annotations yet.
           (shownItems as CodeViewItem<string>[])
@@ -469,7 +465,10 @@ export function SourceDiffPanel(props: {
               version: hashNumber(file.contents),
               file: { name: file.path, contents: file.contents },
             },
-          ];
+          ],
+    [file, shownItems],
+  );
+  const commentedItems = useMemo(() => {
     return baseItems.map((item) => {
       const annotations =
         item.type === "file"
@@ -486,7 +485,7 @@ export function SourceDiffPanel(props: {
         version: hashNumber(`${String(item.version ?? 0)}:${key}`),
       } as CodeViewItem<string>;
     });
-  }, [file, shownItems, lineComments]);
+  }, [baseItems, lineComments]);
   const onGutterUtilityClick: CodeViewOptions<
     string,
     undefined
@@ -501,7 +500,10 @@ export function SourceDiffPanel(props: {
         end,
         lineOffset: 0,
         lines: item.file.contents.split(/\r?\n/).slice(start - 1, end),
-        context: "current file",
+        context:
+          repository === undefined
+            ? "current file"
+            : `file at ${shortRev(page.rev)}`,
       });
       return;
     }
@@ -541,7 +543,11 @@ export function SourceDiffPanel(props: {
         </Button>
         {!showTitle && props.onRevChange !== undefined && (
           <div className={titleRow}>
-            <RangePicker rev={props.rev} onChange={props.onRevChange} />
+            {repositoryPin(props.rev) ? (
+              <div className={titleClass}>{shortRev(props.rev)}</div>
+            ) : (
+              <RangePicker rev={props.rev} onChange={props.onRevChange} />
+            )}
             {loadedChanges !== undefined && (
               <ChangesSummary className={summary} changes={loadedChanges} />
             )}
@@ -647,7 +653,9 @@ export function SourceDiffPanel(props: {
           inert={loading !== undefined}
           onClick={onHeaderClick}
         >
+          {/* Different revs can give Pierre the same item path and version. */}
           <CodeView
+            key={page.rev}
             ref={viewer}
             className={code}
             items={commentedItems}

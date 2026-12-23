@@ -1109,3 +1109,84 @@ test("listRunningProductdocs discovers legacy diffmap registry entries and clean
     await new Promise((resolve) => legacyServer.close(resolve));
   }
 });
+
+test("named checkouts expose only the document's pinned changes, including supporting files in shared snapshots", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "productdoc-repos-"));
+  const previous = process.env.PRODUCTDOC_REPO_api;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.PRODUCTDOC_REPO_api;
+    else process.env.PRODUCTDOC_REPO_api = previous;
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  const main = path.join(root, "main");
+  const api = path.join(root, "api");
+  const git = async (cwd: string, ...args: string[]) =>
+    (
+      await execFileAsync(
+        "git",
+        ["-c", "user.name=Test", "-c", "user.email=test@example.org", ...args],
+        { cwd },
+      )
+    ).stdout.trim();
+  for (const dir of [main, api]) {
+    await fs.mkdir(dir);
+    await git(dir, "init", "-q");
+    await fs.writeFile(path.join(dir, "same.txt"), path.basename(dir));
+    await fs.writeFile(path.join(dir, "helper.txt"), "helper");
+    await git(dir, "add", ".");
+    await git(dir, "commit", "-qm", "base");
+  }
+  const base = await git(api, "rev-parse", "HEAD");
+  const local = await git(main, "rev-parse", "HEAD");
+  await fs.writeFile(path.join(api, "same.txt"), "changed");
+  await git(api, "commit", "-qam", "update");
+  const head = await git(api, "rev-parse", "HEAD");
+  await fs.writeFile(path.join(api, "same.txt"), "uncommitted");
+  const rev = `api@${base}..${head}`;
+  await fs.writeFile(
+    path.join(main, "README.md"),
+    `# Review\n\n[[${local}:same.txt#L1]] and [[${rev}:same.txt#L1]] and [[${rev}:helper.txt#L1]]\n\n\`\`\`changes\n${rev}\nsame.txt\n\`\`\`\n`,
+  );
+  const opts = { workspaceRoot: main, filePath: main };
+  delete process.env.PRODUCTDOC_REPO_api;
+  assert.match(String(await startServer(opts)), /PRODUCTDOC_REPO_api/);
+  process.env.PRODUCTDOC_REPO_api = "../api";
+  const server = assertStarted(await startServer(opts));
+  t.after(() => server.shutdown());
+  const load = (pin: string) =>
+    fetch(
+      `${server.url}/__productdoc/changes?${new URLSearchParams({ rev: pin })}`,
+    );
+  const response = await load(rev);
+  assert.equal(response.status, 200);
+  const { readSnapshots } = await import("./share.js");
+  const shared = await readSnapshots(
+    main,
+    server.documents.map((document) => ({ document })),
+  );
+  if (shared instanceof Error) throw shared;
+  const snapshot = shared.changes.get(rev);
+  assert.deepEqual(
+    await response.json(),
+    JSON.parse(JSON.stringify({ changes: snapshot })),
+  );
+  assert.equal(snapshot?.files[0]?.contents?.new, "changed");
+  assert.equal(snapshot?.sources?.["helper.txt"], "helper");
+  assert.equal(
+    shared.changes.get(local)?.files.find((f) => f.path === "same.txt")
+      ?.contents?.new,
+    "main",
+  );
+  for (const other of [
+    `api@${base}`,
+    "api@working",
+    `../api@${head}`,
+    `other@${head}`,
+  ])
+    assert.equal((await load(other)).status, 400);
+  const query = new URLSearchParams({ rev, path: "helper.txt" });
+  assert.equal(
+    (await fetch(`${server.url}/__productdoc/source?${query}`)).status,
+    400,
+  );
+});

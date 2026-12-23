@@ -29,3 +29,20 @@ ignore:
 src/request.test.ts
 ```
 ````
+
+## Review commits from another local repository
+
+Keep the document in the main checkout. Give the second checkout a short name, such as `api`, and set `PRODUCTDOC_REPO_api=../service` when running `serve`, `validate`, or `share`. Relative paths start at the workspace root. Only map trusted checkouts for a document you trust. Use lowercase letters, digits and underscores, starting with a letter.
+
+Use the name before a commit or range in both source links and changes cards. Paths start at the named repository's root:
+
+````md
+The server checks the request here: [[api@a1b2c3d..e4f5a6b:src/request.ts#L12-L18]].
+
+```changes
+api@a1b2c3d..e4f5a6b
+src/request.ts
+```
+````
+
+The second repository is pinned. Restart `serve` after adding or changing its pins. Its uncommitted files and range picker are not available. A share includes the complete changed files for each referenced revision, including files outside the selected lines and files under `ignore:`, and any unchanged files referenced at that revision. Check the full diffs before sharing. The direct GitHub viewer cannot resolve local checkout names.

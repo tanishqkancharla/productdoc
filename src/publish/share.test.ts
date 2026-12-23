@@ -280,6 +280,82 @@ test("share stops before uploading a key or a gitignored file, unless allowed", 
   assert.match(ignored.message, /docs\/demo\/shot\.png .*gitignored/);
 });
 
+test("share checks both diff sides and supporting files in their owning checkout", async (t) => {
+  const api = await fakeProductdoc();
+  const { root, spec } = await specRepo();
+  const other = (await specRepo()).root;
+  const previous = process.env.PRODUCTDOC_REPO_api;
+  process.env.PRODUCTDOC_REPO_api = path.relative(root, other);
+  process.env.PRODUCTDOC_TOKEN = "test-token";
+  t.after(async () => {
+    if (previous === undefined) delete process.env.PRODUCTDOC_REPO_api;
+    else process.env.PRODUCTDOC_REPO_api = previous;
+    delete process.env.PRODUCTDOC_TOKEN;
+    await api.close();
+    for (const dir of [root, other])
+      await fs.rm(dir, { recursive: true, force: true });
+  });
+  const git = (...args: string[]) => execFileAsync("git", args, { cwd: other });
+  const commit = async () => {
+    await git("add", "-A");
+    await git(
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "user.name=t",
+      "commit",
+      "-qm",
+      "update",
+    );
+    return (await git("rev-parse", "HEAD")).stdout.trim();
+  };
+  const config = "src/config.ts";
+  const helper = "src/helper.ts";
+  const added = "src/new.ts";
+  const key = 'const password = "correct-horse-battery";';
+  await fs.writeFile(path.join(other, config), key);
+  await fs.writeFile(path.join(other, helper), "support");
+  const base = await commit();
+  await fs.writeFile(path.join(other, config), "clean");
+  await fs.writeFile(path.join(other, added), key);
+  const head = await commit();
+  const rev = `api@${base}..${head}`;
+  await fs.writeFile(path.join(other, ".gitignore"), `${helper}\n`);
+  await fs.appendFile(
+    path.join(spec, "README.md"),
+    `\n[[${rev}:${helper}]]\n\n\`\`\`changes\n${rev}\n\`\`\`\n`,
+  );
+  const allow = [path.join(root, config)];
+  const share = () =>
+    shareDocument({
+      dir: spec,
+      workspaceRoot: root,
+      origin: api.origin,
+      allow,
+      log: () => {},
+    });
+  for (const file of [config, added, helper]) {
+    const refused = await share();
+    assert.ok(refused instanceof Error);
+    assert.equal(failureReason(refused), "privacy_blocked");
+    assert.match(refused.message, file === helper ? /gitignored/ : /password/);
+    const absolute = path.join(other, file);
+    assert.ok(
+      refused.message.endsWith(`--allow ${path.relative(root, absolute)}`),
+    );
+    assert.deepEqual(api.requests, []);
+    allow.push(absolute);
+  }
+  const shared = await share();
+  assert.ok(!(shared instanceof Error), String(shared));
+  assert.deepEqual(shared.publicSourceFiles, [
+    `api:${config}`,
+    `api:${helper}`,
+    `api:${added}`,
+    config,
+  ]);
+});
+
 test("share uploads the preview build for live previews, but not one that inlines a key", async (t) => {
   const api = await fakeProductdoc();
   const { root, spec } = await specRepo();

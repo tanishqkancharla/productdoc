@@ -14,7 +14,7 @@ import {
   text,
 } from "maui";
 import { style, useStyles } from "purse-styles";
-import { ALL, WORKING, type Rev } from "../changes.js";
+import { ALL, repositoryPin, WORKING, type Rev } from "../changes.js";
 import type { ViewerDocument } from "../parseViewer.js";
 import { ComarkView } from "./ComarkView.tsx";
 import { SourceDiffPanel, type SourceSelection } from "./SourceDiffPanel.js";
@@ -75,10 +75,13 @@ export function ViewerApp(props: {
     viewerDocument.references.find((ref) => ref.rev !== undefined)?.rev ??
     (local ? ALL : WORKING);
   const [panelRev, setPanelRev] = useState(documentRev);
-  // A reference opens its own rev; a rev-less one opens uncommitted changes locally.
+  // Unpinned links belong to the primary repository. A named diff could hide
+  // the shared file behind a changed file with the same path.
+  const unpinnedRev =
+    local || repositoryPin(documentRev) ? WORKING : documentRev;
   const select = (next: SourceSelection) => {
     setSelection(next);
-    setPanelRev(next.reference.rev ?? (local ? WORKING : documentRev));
+    setPanelRev(next.reference.rev ?? unpinnedRev);
   };
   // A local viewer always has git changes to show.
   const hasSourceDiffs =

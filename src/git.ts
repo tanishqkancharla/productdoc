@@ -8,6 +8,7 @@ import {
   UNSTAGED,
   WORKING,
   isCommitRev,
+  repositoryPin,
   isRev,
   type Delta,
   type ChangedFile,
@@ -33,7 +34,7 @@ export async function readChanges(
   root: string,
   rev: Rev,
 ): Promise<Changes | ProductdocGitError> {
-  if (!isRev(rev))
+  if (!isRev(rev) || repositoryPin(rev))
     return new ProductdocGitError({
       reason: `"${rev}" is not a commit SHA, a SHA range, or one of working, staged, unstaged, all.`,
       failureReason: "bad_rev",
@@ -482,7 +483,7 @@ export async function readSnapshotReference(
   reference: { rev: string; path: string; start?: number; end?: number },
 ): Promise<SourceDefinition | ProductdocGitError> {
   const { rev, path: file } = reference;
-  if (!isCommitRev(rev))
+  if (!isCommitRev(rev) || repositoryPin(rev))
     return new ProductdocGitError({
       reason: `Invalid snapshot rev: ${rev}.`,
       failureReason: "bad_rev",
@@ -529,6 +530,20 @@ export async function readSnapshotReference(
   return { path: file, contents, start, end };
 }
 
+/** Resolve only pins declared in a document. Never look up paths from HTTP input. */
+export function repositoryLocation(root: string, rev: Rev) {
+  const pin = repositoryPin(rev);
+  if (!pin) return { root, rev };
+  const key = `PRODUCTDOC_REPO_${pin.name}`;
+  const directory = process.env[key];
+  if (!directory?.trim())
+    return new ProductdocGitError({
+      reason: `Set ${key} to the checkout for ${rev}.`,
+      failureReason: "bad_rev",
+    });
+  return { root: path.resolve(root, directory), rev: pin.rev };
+}
+
 /** Load commit diffs and snapshot any unchanged supporting references. */
 export async function readDocumentChanges(
   root: string,
@@ -544,10 +559,20 @@ export async function readDocumentChanges(
       revs.add(reference.rev!);
   }
   const loaded = new Map<Rev, Changes>();
+  const locations = new Map<Rev, { root: string; rev: Rev }>();
   for (const rev of revs) {
-    const changes = await readChanges(root, rev);
+    const pin = repositoryPin(rev);
+    const location = repositoryLocation(root, rev);
+    if (location instanceof Error) return location;
+    locations.set(rev, location);
+    const changes = await readChanges(location.root, location.rev);
     if (changes instanceof Error) return changes;
-    loaded.set(rev, changes);
+    loaded.set(
+      rev,
+      pin
+        ? { ...changes, rev, title: `${pin.name} · ${changes.title}` }
+        : changes,
+    );
   }
   for (const card of commitCards) {
     const files = loaded.get(card.rev)!.files;
@@ -567,9 +592,10 @@ export async function readDocumentChanges(
       .files.find((item) => item.path === reference.path);
     const label = `[[${reference.rev}:${reference.path}]]`;
     if (file === undefined) {
-      const snapshot = await readSnapshotReference(root, {
+      const location = locations.get(reference.rev)!;
+      const snapshot = await readSnapshotReference(location.root, {
         ...reference,
-        rev: reference.rev,
+        rev: location.rev,
       });
       if (snapshot instanceof Error) return snapshot;
       const changes = loaded.get(reference.rev)!;

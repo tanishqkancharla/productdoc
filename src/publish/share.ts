@@ -10,7 +10,9 @@ import {
   type LinkFile,
   type Manifest,
 } from "../cloud/protocol.js";
+import { repositoryPin } from "../changes.js";
 import { ProductdocShareError, ProductdocRequestError } from "../errors.js";
+import { repositoryLocation } from "../git.js";
 import { isLocalMedia, isVideoSource } from "../media.js";
 import { devAppOrigin, isHtmlRef } from "../parseFence.js";
 import { collectFences, collectMedia } from "../parseViewer.js";
@@ -157,8 +159,18 @@ async function bundleDocument(input: {
     if (!blobs.has(hash)) blobs.set(hash, { ...ref, bytes, label });
     return ref;
   };
-  // Workspace-relative path → text, for the privacy checks.
-  const checked = new Map<string, string | undefined>();
+  // Batch git checks per checkout, retaining the first privacy finding across
+  // every uploaded version of a path (including the old side of a diff).
+  const checked = new Map<string, Map<string, string | undefined>>();
+  const check = (root: string, file: string, text?: string) => {
+    const files = checked.get(root) ?? new Map<string, string | undefined>();
+    checked.set(root, files);
+    const absolute = path.resolve(root, file);
+    files.set(
+      absolute,
+      files.get(absolute) ?? secretReason(path.relative(root, absolute), text),
+    );
+  };
 
   const manifest: Manifest = {
     title: read.spec.title,
@@ -183,7 +195,7 @@ async function bundleDocument(input: {
   for (const page of pages) {
     const bytes = await fs.readFile(page.path);
     manifest.pages[page.file] = add(page.file, bytes, "text/markdown");
-    checked.set(page.path, bytes.toString("utf8"));
+    check(input.workspaceRoot, page.path, bytes.toString("utf8"));
     for (const src of collectMedia(page.document.nodes).filter(isLocalMedia)) {
       const name = src.replace(/^\.\//, "").split(/[?#]/)[0] ?? src;
       if (manifest.media[name] !== undefined) continue;
@@ -196,7 +208,7 @@ async function bundleDocument(input: {
         });
       }
       manifest.media[name] = add(name, media, mediaType(name));
-      checked.set(file, undefined);
+      check(input.workspaceRoot, file);
     }
   }
 
@@ -212,19 +224,22 @@ async function bundleDocument(input: {
   if (snapshot instanceof Error) return snapshot;
   const sourceFiles = new Set(Object.keys(snapshot.files));
   for (const [file, text] of Object.entries(snapshot.files))
-    checked.set(path.resolve(input.workspaceRoot, file), text);
+    check(input.workspaceRoot, file, text);
   for (const changes of snapshot.changes.values()) {
+    const location = repositoryLocation(input.workspaceRoot, changes.rev);
+    if (location instanceof Error) return location;
+    const pin = repositoryPin(changes.rev);
+    const checkSource = (file: string, text?: string) => {
+      sourceFiles.add(pin ? `${pin.name}:${file}` : file);
+      check(location.root, file, text);
+    };
     for (const changed of changes.files) {
-      sourceFiles.add(changed.path);
-      checked.set(
-        path.resolve(input.workspaceRoot, changed.path),
-        changed.contents?.new,
-      );
+      if (changed.prevPath !== undefined || changed.contents?.old !== undefined)
+        checkSource(changed.prevPath ?? changed.path, changed.contents?.old);
+      checkSource(changed.path, changed.contents?.new);
     }
-    for (const [file, text] of Object.entries(changes.sources ?? {})) {
-      sourceFiles.add(file);
-      checked.set(path.resolve(input.workspaceRoot, file), text);
-    }
+    for (const [file, text] of Object.entries(changes.sources ?? {}))
+      checkSource(file, text);
   }
   if (snapshot.changes.size > 0) {
     manifest.changes = add(
@@ -241,18 +256,18 @@ async function bundleDocument(input: {
     );
   }
 
-  const ignored = await gitIgnored(input.workspaceRoot, [...checked.keys()]);
-  for (const [file, text] of checked) {
-    const relative = path.relative(input.workspaceRoot, file);
-    if (allowed.has(relative)) continue;
-    const reason = ignored.has(file)
-      ? "it's gitignored"
-      : secretReason(relative, text);
-    if (reason !== undefined) {
-      return new ProductdocShareError({
-        reason: `${relative} would be shared, but ${reason}. Nothing was uploaded. Remove it from the document, or check it and share again with --allow ${relative}`,
-        failureReason: "privacy_blocked",
-      });
+  for (const [root, files] of checked) {
+    const ignored = await gitIgnored(root, [...files.keys()]);
+    for (const [file, secret] of files) {
+      const relative = path.relative(input.workspaceRoot, file);
+      if (allowed.has(relative)) continue;
+      const reason = ignored.has(file) ? "it's gitignored" : secret;
+      if (reason !== undefined) {
+        return new ProductdocShareError({
+          reason: `${relative} would be shared, but ${reason}. Nothing was uploaded. Remove it from the document, or check it and share again with --allow ${relative}`,
+          failureReason: "privacy_blocked",
+        });
+      }
     }
   }
 

@@ -7,7 +7,7 @@ import {
   writeMigratedStorage,
 } from "./storage.ts";
 
-/** Each reviewed file's path, mapped to the hash of the diff the reader reviewed. */
+/** Each repository-scoped path, mapped to the hash of the diff the reader reviewed. */
 type ReviewedFiles = Record<string, number>;
 
 /**
@@ -15,7 +15,7 @@ type ReviewedFiles = Record<string, number>;
  * counts as reviewed only while its diff is the one the reader saw, so a file
  * that changes afterwards needs reviewing again.
  */
-export function useReviewedFiles(key: string) {
+export function useReviewedFiles(key: string, repository: string | undefined) {
   const [reviewed, setReviewed] = useState(() => loadReviewed(key));
   useEffect(() => {
     try {
@@ -30,17 +30,21 @@ export function useReviewedFiles(key: string) {
       console.warn("productdoc could not save reviewed files", cause);
     }
   }, [key, reviewed]);
-  return useMemo(
-    () => ({
-      isReviewed: (file: ChangedFile) => reviewed[file.path] === diffHash(file),
+  return useMemo(() => {
+    // Preserve existing primary paths. NUL cannot occur in a Git path.
+    const fileKey = (path: string) =>
+      repository === undefined ? path : `${repository}\0${path}`;
+    return {
+      isReviewed: (file: ChangedFile) =>
+        reviewed[fileKey(file.path)] === diffHash(file),
       setReviewed: (file: ChangedFile, value: boolean) =>
         setReviewed((current) => {
-          const { [file.path]: _, ...rest } = current;
-          return value ? { ...rest, [file.path]: diffHash(file) } : rest;
+          const id = fileKey(file.path);
+          const { [id]: _, ...rest } = current;
+          return value ? { ...rest, [id]: diffHash(file) } : rest;
         }),
-    }),
-    [reviewed],
-  );
+    };
+  }, [repository, reviewed]);
 }
 
 // Files can be large and every render asks, so each loaded file is hashed once.

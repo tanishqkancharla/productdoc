@@ -40,7 +40,7 @@ import {
   readDocumentChanges,
   readSnapshotReference,
 } from "./git.js";
-import type { Changes, Rev } from "./changes.js";
+import { repositoryPin, type Changes, type Rev } from "./changes.js";
 import {
   registerRunningProductdoc,
   unregisterRunningProductdoc,
@@ -150,7 +150,11 @@ export async function startServer(input: StartServerInput) {
   for (const page of parsed) {
     const pageChanges = await readDocumentChanges(workspaceRoot, page.document);
     if (pageChanges instanceof Error) return pageChanges;
-    for (const [rev, value] of pageChanges) changes.set(rev, value);
+    for (const [rev, value] of pageChanges) {
+      const previous = changes.get(rev)?.sources;
+      if (previous) value.sources = { ...previous, ...value.sources };
+      changes.set(rev, value);
+    }
     warnings.push(...findUnlistedFiles(page.document.changeCards, changes));
   }
   const specDir = read.dir;
@@ -566,6 +570,7 @@ export async function startServer(input: StartServerInput) {
       pathname === "/__diffmap/meta"
     ) {
       await handleProductdocRequest({
+        changes,
         url,
         method: req.method === undefined ? "GET" : req.method,
         workspaceRoot,
@@ -1109,6 +1114,7 @@ async function serveMarkdown(input: {
 }
 
 async function handleProductdocRequest(input: {
+  changes: ReadonlyMap<Rev, Changes>;
   url: string;
   method: string;
   workspaceRoot: string;
@@ -1155,10 +1161,10 @@ async function handleProductdocRequest(input: {
     return;
   }
   if (parsed.pathname === "/__productdoc/changes" && input.method === "GET") {
-    const changes = await readChanges(
-      input.workspaceRoot,
-      parsed.searchParams.get("rev") ?? "",
-    );
+    const rev = parsed.searchParams.get("rev") ?? "";
+    const changes =
+      (repositoryPin(rev) && input.changes.get(rev)) ??
+      (await readChanges(input.workspaceRoot, rev));
     input.res.statusCode = changes instanceof Error ? 400 : 200;
     input.res.setHeader("content-type", "application/json; charset=utf-8");
     input.res.end(

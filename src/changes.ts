@@ -19,16 +19,25 @@ const revPattern = new RegExp(
   `^(?:working|staged|unstaged|all|${shaPattern}(?:\\.\\.(?:${shaPattern}|staged|working))?)$`,
 );
 
+/** A checkout name, never a filesystem path. Only immutable pins may cross repositories. */
+export function repositoryPin(value: Rev) {
+  const match = /^([a-z][a-z0-9_]*)@(.+)$/.exec(value);
+  if (!match || !commitRevPattern.test(match[2]!)) return undefined;
+  return { name: match[1]!, rev: match[2]! };
+}
+
 /** Revs a reference can name: commits and commit ranges. */
 export function isCommitRev(value: string) {
-  return commitRevPattern.test(value);
+  return commitRevPattern.test(value) || repositoryPin(value) !== undefined;
 }
 
 export function isRev(value: string) {
-  return revPattern.test(value);
+  return revPattern.test(value) || repositoryPin(value) !== undefined;
 }
 
-export function shortRev(rev: Rev) {
+export function shortRev(rev: Rev): string {
+  const pin = repositoryPin(rev);
+  if (pin) return `${pin.name}@${shortRev(pin.rev)}`;
   if (rev === WORKING) return "Uncommitted";
   if (rev === STAGED) return "Staged";
   if (rev === UNSTAGED) return "Unstaged";
