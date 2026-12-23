@@ -40,7 +40,13 @@ import {
   readDocumentChanges,
   readSnapshotReference,
 } from "./git.js";
-import { repositoryPin, type Changes, type Rev } from "./changes.js";
+import {
+  diffRepositories,
+  repositoryPin,
+  type DiffRepository,
+  type Changes,
+  type Rev,
+} from "./changes.js";
 import {
   registerRunningProductdoc,
   unregisterRunningProductdoc,
@@ -427,7 +433,14 @@ export async function startServer(input: StartServerInput) {
       return;
     }
     if (req.method === "GET" && pathname === "/__productdoc/spec") {
-      await serveSpec({ filePath, res });
+      await serveSpec({
+        filePath,
+        res,
+        repositories: diffRepositories(
+          changes.keys(),
+          path.basename(workspaceRoot),
+        ),
+      });
       return;
     }
     if (req.method === "GET" && pathname === "/__productdoc/config") {
@@ -1025,7 +1038,11 @@ async function readPage(filePath: string, segment: string) {
   return page;
 }
 
-async function serveSpec(input: { filePath: string; res: ProductdocResponse }) {
+async function serveSpec(input: {
+  filePath: string;
+  res: ProductdocResponse;
+  repositories: DiffRepository[];
+}) {
   const read = await readSpec(input.filePath);
   sendJson(
     input.res,
@@ -1034,6 +1051,9 @@ async function serveSpec(input: { filePath: string; res: ProductdocResponse }) {
         ? { error: read.message }
         : {
             title: read.spec.title,
+            ...(input.repositories.length
+              ? { repositories: input.repositories }
+              : {}),
             pages: read.spec.pages.map((page) => ({
               file: page.file,
               slug: page.slug,

@@ -26,6 +26,31 @@ export function repositoryPin(value: Rev) {
   return { name: match[1]!, rev: match[2]! };
 }
 
+export type DiffRepository = { id: string; label: string; rev: Rev };
+
+/** One segment per checkout, even when several pages pin different ranges. */
+export function diffRepositories(
+  revs: Iterable<Rev>,
+  primary?: string,
+): DiffRepository[] {
+  const first = new Map<string, Rev>();
+  for (const rev of revs) {
+    const id = repositoryPin(rev)?.name ?? "";
+    if (!first.has(id)) first.set(id, rev);
+  }
+  const local = first.get("") ?? (primary ? ALL : undefined);
+  first.delete("");
+  if (!first.size) return [];
+  const tabs = Array.from(first, ([id, rev]) => ({ id, label: id, rev }));
+  if (local)
+    tabs.unshift({
+      id: "",
+      label: primary && !first.has(primary) ? primary : "Main",
+      rev: local,
+    });
+  return tabs.length > 1 ? tabs : [];
+}
+
 /** Revs a reference can name: commits and commit ranges. */
 export function isCommitRev(value: string) {
   return commitRevPattern.test(value) || repositoryPin(value) !== undefined;

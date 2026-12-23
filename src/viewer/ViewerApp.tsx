@@ -14,7 +14,13 @@ import {
   text,
 } from "maui";
 import { style, useStyles } from "purse-styles";
-import { ALL, repositoryPin, WORKING, type Rev } from "../changes.js";
+import {
+  ALL,
+  repositoryPin,
+  WORKING,
+  type DiffRepository,
+  type Rev,
+} from "../changes.js";
 import type { ViewerDocument } from "../parseViewer.js";
 import { ComarkView } from "./ComarkView.tsx";
 import { SourceDiffPanel, type SourceSelection } from "./SourceDiffPanel.js";
@@ -59,6 +65,7 @@ export function ViewerApp(props: {
   drawerFooter?: ReactNode;
   /** Changes the Diff button opens before any reference is selected, such as a pull request. */
   defaultRev?: Rev;
+  repositories?: DiffRepository[] | undefined;
   /** The spec this page belongs to. Its host remounts the viewer for each page. */
   spec?: SpecNav;
   /** Another page of the spec is loading; this one stays up until it is ready. */
@@ -73,8 +80,15 @@ export function ViewerApp(props: {
     props.defaultRev ??
     viewerDocument.changeCards[0]?.rev ??
     viewerDocument.references.find((ref) => ref.rev !== undefined)?.rev ??
+    props.repositories?.[0]?.rev ??
     (local ? ALL : WORKING);
   const [panelRev, setPanelRev] = useState(documentRev);
+  const lastRevs = useRef(new Map<string, Rev>());
+  const switchRepository = (target: DiffRepository) => {
+    lastRevs.current.set(repositoryPin(panelRev)?.name ?? "", panelRev);
+    setSelection(undefined);
+    setPanelRev(lastRevs.current.get(target.id) ?? target.rev);
+  };
   // Unpinned links belong to the primary repository. A named diff could hide
   // the shared file behind a changed file with the same path.
   const unpinnedRev =
@@ -86,6 +100,7 @@ export function ViewerApp(props: {
   // A local viewer always has git changes to show.
   const hasSourceDiffs =
     local ||
+    Boolean(props.repositories?.length) ||
     viewerDocument.references.length > 0 ||
     viewerDocument.changeCards.length > 0 ||
     props.defaultRev !== undefined;
@@ -268,6 +283,8 @@ export function ViewerApp(props: {
                 {diffPanelOpen && (
                   <SourceDiffPanel
                     rev={panelRev}
+                    repositories={props.repositories}
+                    onRepositoryChange={switchRepository}
                     review={panelReview}
                     onRevChange={
                       local

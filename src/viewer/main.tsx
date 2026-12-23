@@ -44,7 +44,10 @@ type PageLoad = {
   specReason?: FailureReason;
 };
 
-type SpecLoad = Spec | { error: string };
+type LocalSpec = Spec & {
+  repositories?: import("../changes.js").DiffRepository[];
+};
+type SpecLoad = LocalSpec | { error: string };
 
 async function loadJson(url: string) {
   const response = await fetch(url);
@@ -229,7 +232,10 @@ function BootLoading() {
   );
 }
 
-function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
+function LocalViewer(props: {
+  initialPage: PageLoad;
+  spec: LocalSpec | undefined;
+}) {
   const [load, setLoad] = useState(props.initialPage);
   const [pageLoading, setPageLoading] = useState(false);
   const spec = props.spec;
@@ -317,6 +323,7 @@ function LocalViewer(props: { initialPage: PageLoad; spec: Spec | undefined }) {
         key={current?.file}
         document={load.viewerDocument}
         mode="local"
+        repositories={spec?.repositories}
         pageLoading={pageLoading}
         spec={
           spec === undefined || current === undefined

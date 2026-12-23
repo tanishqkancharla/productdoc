@@ -8,6 +8,7 @@ import type {
 } from "@pierre/diffs";
 import {
   Badge,
+  TabBar,
   backgroundColor,
   border,
   borderColor,
@@ -35,6 +36,7 @@ import {
   repositoryPin,
   shortRev,
   type Changes,
+  type DiffRepository,
   type Rev,
 } from "../changes.js";
 import { changedFileItem } from "../diffItem.js";
@@ -93,6 +95,8 @@ export function SourceDiffPanel(props: {
   review: string[];
   /** Local viewers pick other changes with the range picker. */
   onRevChange?: (rev: Rev) => void;
+  repositories: DiffRepository[] | undefined;
+  onRepositoryChange: (target: DiffRepository) => void;
   selection: SourceSelection | undefined;
   onSelect: (selection: SourceSelection) => void;
   onClose: () => void;
@@ -159,6 +163,11 @@ export function SourceDiffPanel(props: {
   }
   const { history, selection, changes, source, review } = page;
   const repository = repositoryPin(page.rev)?.name;
+  const activeRepo = props.repositories?.find(
+    (entry) => entry.id === (repository ?? ""),
+  );
+  const rangePin = repositoryPin(props.rev);
+  const repoTabs = useStyles(styles.repoTabs);
   const definition = history.at(-1);
   const panel = useStyles(styles.panel);
   const header = useStyles(styles.header, styles.dimmed);
@@ -541,10 +550,30 @@ export function SourceDiffPanel(props: {
         >
           <ChevronDown size="sm" />
         </Button>
+        {activeRepo && props.repositories && (
+          <TabBar
+            aria-label="Diff repository"
+            className={repoTabs}
+            items={props.repositories}
+            selectedId={activeRepo.id}
+            onSelectionChange={(id) => {
+              const target = props.repositories?.find(
+                (entry) => entry.id === id,
+              );
+              if (target && target !== activeRepo)
+                props.onRepositoryChange(target);
+            }}
+          />
+        )}
         {!showTitle && props.onRevChange !== undefined && (
           <div className={titleRow}>
-            {repositoryPin(props.rev) ? (
-              <div className={titleClass}>{shortRev(props.rev)}</div>
+            {rangePin ? (
+              <div className={titleClass}>
+                {shortRev(activeRepo ? rangePin.rev : props.rev).replace(
+                  "..",
+                  "…",
+                )}
+              </div>
             ) : (
               <RangePicker rev={props.rev} onChange={props.onRevChange} />
             )}
@@ -578,6 +607,7 @@ export function SourceDiffPanel(props: {
           )}
         {showTitle && (
           <div className={titleRow}>
+            {activeRepo && <Badge>{activeRepo.label}</Badge>}
             <div className={titleClass} title={file.path}>
               {file.path}
             </div>
@@ -704,6 +734,9 @@ export function SourceDiffPanel(props: {
                   >
                     <ChevronDown size="sm" />
                   </span>
+                  {activeRepo && (
+                    <Badge className="repo">{activeRepo.label}</Badge>
+                  )}
                   <FilePath
                     path={
                       item.type === "diff" ? item.fileDiff.name : item.file.name
@@ -799,6 +832,20 @@ const styles = {
       },
     },
   ),
+  repoTabs: style({
+    "&&": {
+      paddingInline: 0,
+      height: "auto",
+      borderBottom: "none",
+      flexShrink: 0,
+    },
+    "& [role=toolbar]": { paddingBlock: 0 },
+    "& [role=toolbar] > div": {
+      width: "auto",
+      flex: "0 0 auto",
+      maxWidth: "180px",
+    },
+  }),
   close: style({
     display: "none",
     "@media (max-width: 900px)": {
@@ -887,6 +934,13 @@ const styles = {
         display: "flex",
         alignItems: "center",
         gap: "8px",
+        flexShrink: 0,
+      },
+      "& .repo": {
+        maxWidth: "25%",
+        overflow: "hidden",
+        whiteSpace: "nowrap",
+        textOverflow: "ellipsis",
         flexShrink: 0,
       },
       "& .status": { fontFamily: "inherit", fontSize: "inherit" },

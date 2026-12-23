@@ -1,7 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FileSearch, P } from "maui";
 import { init } from "md4x/standalone";
-import { WORKING, type Changes, type Rev } from "../../changes.ts";
+import {
+  diffRepositories,
+  WORKING,
+  type Changes,
+  type Rev,
+} from "../../changes.ts";
 import { HostFilesContext, type HostFiles } from "../../host/files.ts";
 import { hasMermaid, loadMermaid } from "../../mermaid.ts";
 import { parseViewerDocument } from "../../parseViewer.ts";
@@ -154,6 +159,7 @@ export function SharedApp() {
               key={page.file}
               document={document}
               mode="host"
+              repositories={diffRepositories(Object.keys(changes))}
               headerActions={headerActions}
               drawerFooter={<DrawerBrandLink owner={info.owner} />}
               spec={
